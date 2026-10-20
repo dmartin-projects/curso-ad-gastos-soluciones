@@ -163,9 +163,13 @@ CELERY_BEAT_SCHEDULE = {
         "task": "core.tasks.purgar_claves_idempotencia",
         "schedule": crontab(minute=0, hour=3),
     },
-    "informes-mensuales": {
+    "informes-mensuales": {  # cada hora: la tarea decide en qué zonas horarias son ya las 7:00 del día 1
         "task": "informes.tasks.generar_informes_mensuales",
-        "schedule": crontab(minute=0, hour=7, day_of_month=1),
+        "schedule": crontab(minute=0),
+    },
+    "informes-anuales": {
+        "task": "informes.tasks.generar_informes_anuales",
+        "schedule": crontab(minute=0, hour=7, day_of_month=2, month_of_year=1),
     },
     "caducar-vistas-previas": {
         "task": "importaciones.tasks.caducar_vistas_previas",
@@ -207,8 +211,9 @@ REST_FRAMEWORK = {
         "login": "5/min",
         "registro": "5/hour",
         "recuperar": "3/hour",
-        "errores_cliente": "30/min",
+        "errores_cliente": "30/min",  # los informes de Angular (módulo 51)
         "subidas": "60/hour",
+        "baja": "30/hour",
     },
     "EXCEPTION_HANDLER": "core.api.exceptions.manejador_errores",
     "DEFAULT_SCHEMA_CLASS": "drf_spectacular.openapi.AutoSchema",
@@ -243,6 +248,7 @@ SPECTACULAR_SETTINGS = {
         "EstadoTicketEnum": "tickets.models.Ticket.Estado",
         "EstadoImportacionEnum": "importaciones.models.Importacion.Estado",
         "TipoNotificacionEnum": "notificaciones.models.Notificacion.Tipo",
+        "TipoInformeEnum": "informes.models.InformeMensual.Tipo",
     },
 }
 
