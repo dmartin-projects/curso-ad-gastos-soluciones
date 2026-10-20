@@ -38,4 +38,15 @@ describe('MovimientosApi: escrituras seguras (módulo 39)', () => {
     expect(r.request.method).toBe('PUT');
     expect(r.request.headers.get('If-Match')).toBe('"3"');
   });
+
+  it('la categoría en línea también: con la versión de su fila', () => {
+    const { api, http } = configurar();
+    api.cambiarCategoria(1, 7, 4, 2).subscribe();
+    const r = http.expectOne('/api/v1/hogares/1/movimientos/7/');
+    expect([r.request.method, r.request.body, r.request.headers.get('If-Match')]).toEqual([
+      'PATCH',
+      { categoria: 4 },
+      '"2"',
+    ]);
+  });
 });

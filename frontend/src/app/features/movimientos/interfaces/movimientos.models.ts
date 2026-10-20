@@ -1,7 +1,14 @@
 import { Signal } from '@angular/core';
 import { FieldTree, ValidationError } from '@angular/forms/signals';
+import { InfiniteData } from '@tanstack/angular-query-experimental';
 
-import { Categoria, Cuenta, Movimiento, MovimientoNuevo } from '../../../core/api/tipos';
+import {
+  Categoria,
+  Cuenta,
+  Movimiento,
+  MovimientoNuevo,
+  PaginaCursor,
+} from '../../../core/api/tipos';
 
 /** Los tipos de la API que usan los components de movimientos (que no ven core/: los reciben de aquí). */
 export type { Categoria, Cuenta, Movimiento, MovimientoNuevo } from '../../../core/api/tipos';
@@ -41,3 +48,6 @@ export interface ModeloFormularioMovimiento {
   categoria: number | null;
   notas: string;
 }
+
+/** Lo que guarda la cache de la lista de movimientos (injectInfiniteQuery): las páginas cargadas. */
+export type PaginasMovimientos = InfiniteData<PaginaCursor<Movimiento>, string | null>;
