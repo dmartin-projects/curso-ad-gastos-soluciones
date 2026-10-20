@@ -5,6 +5,7 @@ import {
   HogarDetalleSoporte,
   HogarSoporte,
   ImportacionSoporte,
+  MovimientoSoporte,
   Pagina,
   RegistroAuditoria,
   ResultadoLote,
@@ -47,6 +48,15 @@ export class SoporteApi {
   }
   hogar(id: number) {
     return this.http.get<HogarDetalleSoporte>(`${this.backoffice}/hogares/${id}/`);
+  }
+  movimientos(params: ParamsListado) {
+    return this.http.get<Pagina<MovimientoSoporte>>(`${this.backoffice}/movimientos/`, { params });
+  }
+  recategorizar(ids: number[], categoria: number) {
+    return this.http.post<ResultadoLote>(`${this.backoffice}/movimientos/recategorizar/`, {
+      ids,
+      categoria,
+    });
   }
   usuarios(params: ParamsListado) {
     return this.http.get<Pagina<UsuarioSoporte>>(`${this.backoffice}/usuarios/`, { params });

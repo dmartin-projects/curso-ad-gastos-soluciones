@@ -26,6 +26,7 @@ import { AuthStore } from './core/auth/auth-store';
 import { ErroresGlobales } from './core/errores/errores-globales';
 import { esFalloDeCarga, recargarUnaVez } from './core/errores/recarga';
 import { cabecerasInterceptor } from './core/http/cabeceras';
+import { Tema } from './core/tema/tema';
 import { erroresInterceptor } from './core/http/errores';
 import { provideServiceWorker } from '@angular/service-worker';
 
@@ -33,6 +34,7 @@ registerLocaleData(localeEs);
 
 export const appConfig: ApplicationConfig = {
   providers: [
+    provideAppInitializer(() => void inject(Tema)), // el modo guardado, antes de pintar (módulo 81)
     provideBrowserGlobalErrorListeners(),
     { provide: ErrorHandler, useClass: ErroresGlobales }, // lo que nadie captura (módulo 51)
     provideRouter(
@@ -64,7 +66,8 @@ export const appConfig: ApplicationConfig = {
       inject(MatIconRegistry).setDefaultFontSetClass('material-symbols-outlined');
       return inject(AuthStore).restaurarSesion(); // F5 no cierra la sesión: la cookie de refresh la recupera
     }),
-    provideServiceWorker('ngsw-worker.js', {
+    // sw-gastos.js = ngsw-worker.js + el share_target del manifest (módulo 81)
+    provideServiceWorker('sw-gastos.js', {
       enabled: !isDevMode(),
       registrationStrategy: 'registerWhenStable:30000',
     }),
