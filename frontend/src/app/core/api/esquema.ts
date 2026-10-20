@@ -1419,20 +1419,6 @@ export interface components {
             /** Format: email */
             email: string;
         };
-        /**
-         * @description * `ticket_procesado` - Ticket procesado
-         *     * `ticket_revisar` - Ticket pendiente de revisión
-         *     * `ticket_error` - Error al procesar un ticket
-         *     * `importacion_lista` - Importación lista para revisar
-         *     * `importacion_completada` - Importación completada
-         *     * `importacion_error` - Error en una importación
-         *     * `presupuesto_superado` - Presupuesto superado
-         *     * `presupuesto_80` - Presupuesto al 80 %
-         *     * `informe_listo` - Informe mensual disponible
-         *     * `exportacion_lista` - Exportación lista
-         * @enum {string}
-         */
-        EmailsDesactivadosEnum: "ticket_procesado" | "ticket_revisar" | "ticket_error" | "importacion_lista" | "importacion_completada" | "importacion_error" | "presupuesto_superado" | "presupuesto_80" | "informe_listo" | "exportacion_lista";
         EnlaceTokenRequest: {
             uid: string;
             token: string;
@@ -1715,7 +1701,7 @@ export interface components {
         };
         Notificacion: {
             readonly id: number;
-            readonly tipo: components["schemas"]["Tipo479Enum"];
+            readonly tipo: components["schemas"]["TipoNotificacionEnum"];
             readonly titulo: string;
             readonly mensaje: string;
             readonly enlace: string;
@@ -2039,10 +2025,10 @@ export interface components {
             total: number;
         };
         Preferencias: {
-            emails_desactivados: components["schemas"]["EmailsDesactivadosEnum"][];
+            emails_desactivados: components["schemas"]["TipoNotificacionEnum"][];
         };
         PreferenciasRequest: {
-            emails_desactivados: components["schemas"]["EmailsDesactivadosEnum"][];
+            emails_desactivados: components["schemas"]["TipoNotificacionEnum"][];
         };
         /** @description Limita los campos relacionados al hogar de la URL: no se puede apuntar a datos de otro hogar (módulo 33). */
         Presupuesto: {
@@ -2226,7 +2212,7 @@ export interface components {
          *     * `exportacion_lista` - Exportación lista
          * @enum {string}
          */
-        Tipo479Enum: "ticket_procesado" | "ticket_revisar" | "ticket_error" | "importacion_lista" | "importacion_completada" | "importacion_error" | "presupuesto_superado" | "presupuesto_80" | "informe_listo" | "exportacion_lista";
+        TipoNotificacionEnum: "ticket_procesado" | "ticket_revisar" | "ticket_error" | "importacion_lista" | "importacion_completada" | "importacion_error" | "presupuesto_superado" | "presupuesto_80" | "informe_listo" | "exportacion_lista";
         TokenObtainPairRequest: {
             email: string;
             password: string;

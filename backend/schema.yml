@@ -3930,30 +3930,6 @@ components:
           minLength: 1
       required:
       - email
-    EmailsDesactivadosEnum:
-      enum:
-      - ticket_procesado
-      - ticket_revisar
-      - ticket_error
-      - importacion_lista
-      - importacion_completada
-      - importacion_error
-      - presupuesto_superado
-      - presupuesto_80
-      - informe_listo
-      - exportacion_lista
-      type: string
-      description: |-
-        * `ticket_procesado` - Ticket procesado
-        * `ticket_revisar` - Ticket pendiente de revisión
-        * `ticket_error` - Error al procesar un ticket
-        * `importacion_lista` - Importación lista para revisar
-        * `importacion_completada` - Importación completada
-        * `importacion_error` - Error en una importación
-        * `presupuesto_superado` - Presupuesto superado
-        * `presupuesto_80` - Presupuesto al 80 %
-        * `informe_listo` - Informe mensual disponible
-        * `exportacion_lista` - Exportación lista
     EnlaceTokenRequest:
       type: object
       properties:
@@ -4731,7 +4707,7 @@ components:
           readOnly: true
         tipo:
           allOf:
-          - $ref: '#/components/schemas/Tipo479Enum'
+          - $ref: '#/components/schemas/TipoNotificacionEnum'
           readOnly: true
         titulo:
           type: string
@@ -5340,7 +5316,7 @@ components:
         emails_desactivados:
           type: array
           items:
-            $ref: '#/components/schemas/EmailsDesactivadosEnum'
+            $ref: '#/components/schemas/TipoNotificacionEnum'
           maxItems: 50
       required:
       - emails_desactivados
@@ -5350,7 +5326,7 @@ components:
         emails_desactivados:
           type: array
           items:
-            $ref: '#/components/schemas/EmailsDesactivadosEnum'
+            $ref: '#/components/schemas/TipoNotificacionEnum'
           maxItems: 50
       required:
       - emails_desactivados
@@ -5766,7 +5742,7 @@ components:
       required:
       - caduca_en
       - ticket
-    Tipo479Enum:
+    TipoNotificacionEnum:
       enum:
       - ticket_procesado
       - ticket_revisar
