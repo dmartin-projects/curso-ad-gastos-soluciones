@@ -134,3 +134,11 @@ def test_circuit_breaker_una_llamada_de_antes_de_abrirse_no_lo_cierra():
         return "ok"
 
     assert breaker.llamar(prueba) == "ok"
+
+
+def test_el_cliente_de_la_ia_se_reutiliza_en_el_proceso():
+    with ClienteIA.desde_settings() as primero:
+        pass
+    with ClienteIA.desde_settings() as segundo:
+        assert segundo is primero  # el mismo httpx.Client: sus conexiones abiertas se reutilizan
+        assert not segundo._http.is_closed  # salir del with no cierra el del proceso
