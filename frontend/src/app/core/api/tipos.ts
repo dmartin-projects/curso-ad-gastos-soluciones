@@ -56,7 +56,7 @@ export type RegistroAuditoria = S['Auditoria'];
 export type TareaProgramada = S['TareaProgramada'];
 export type ResultadoLote = S['ResultadoLote'];
 
-/** Formato de error de la API (módulo 32): {type, title, status, detail, errors, request_id}. */
+/** Formato de error de la API (módulo 38): {type, title, status, detail, errors, request_id}. */
 export interface Problema {
   type: string;
   title: string;
