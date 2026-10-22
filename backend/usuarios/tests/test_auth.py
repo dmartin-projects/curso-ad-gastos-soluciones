@@ -3,7 +3,10 @@ import re
 import pytest
 from django.core import mail
 from django.core.cache import cache
+from django.db import IntegrityError, transaction
 from rest_framework.test import APIClient
+
+from usuarios.models import Usuario
 
 pytestmark = pytest.mark.django_db
 A = "/api/v1/auth/"
@@ -48,6 +51,16 @@ def test_cambiar_password_cierra_las_demas_sesiones_y_esta_sigue():
     assert esta.get(A + "me/").status_code == 200  # …pero esta pestaña sigue dentro, con el nuevo
     assert esta.post(A + "refresh/").status_code == 200  # y con su cookie nueva
     assert otra.post(A + "refresh/").status_code == 401  # el móvil vuelve a entrar
+
+
+def test_el_email_no_distingue_mayusculas():
+    from conftest import UsuarioFactory
+
+    UsuarioFactory(email="ana@example.com")
+    r = APIClient().post(A + "login/", {"email": "ANA@Example.com", "password": "clave-segura-123"})
+    assert r.status_code == 200 and "access" in r.json()  # get_by_natural_key del manager
+    with pytest.raises(IntegrityError), transaction.atomic():  # y la BD no admite otra "Ana@…"
+        Usuario.objects.create_user("Ana@Example.com", "otra-clave-larga-99")
 
 
 def test_refresh_con_una_cookie_forjada_sin_jti_es_401():
