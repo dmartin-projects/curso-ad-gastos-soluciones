@@ -166,7 +166,7 @@ def test_el_email_no_distingue_mayusculas():
 
 def test_enlaces_y_contrasenas_con_el_formato_de_error(api):
     from conftest import UsuarioFactory
-    from usuarios.services import generar_enlace
+    from usuarios.enlaces import generar_enlace
 
     falso = {"uid": "MQ", "token": "falso"}
     for ruta in ("completar-registro/", "recuperar-password/confirmar/"):
@@ -244,6 +244,23 @@ def test_refresh_con_un_jti_que_la_bd_no_acepta_es_401():
     c = APIClient()
     c.cookies["refresh"] = falso
     assert c.post(A + "refresh/").status_code == 401
+
+
+def test_la_cola_no_guarda_el_enlace(django_capture_on_commit_callbacks):
+    """Los argumentos de una task se quedan en la tabla de la cola: solo el id; el token lo genera la task."""
+    from django.tasks.signals import task_enqueued
+
+    from conftest import UsuarioFactory
+
+    u, encoladas = UsuarioFactory(), []
+    task_enqueued.connect(apuntar := lambda sender, task_result, **_: encoladas.append(task_result.args))
+    try:
+        with django_capture_on_commit_callbacks(execute=True):
+            APIClient().post(A + "recuperar-password/", {"email": u.email})
+    finally:
+        task_enqueued.disconnect(apuntar)
+    assert encoladas == [[u.pk]]  # lo que guardaría django_tasks_db: el id, sin enlace
+    assert enlace_del_email()  # y el email lleva su enlace
 
 
 def test_recuperar_la_contrasena_cierra_las_sesiones(django_capture_on_commit_callbacks):

@@ -5,13 +5,13 @@ from rest_framework.response import Response
 from rest_framework_simplejwt.token_blacklist.models import BlacklistedToken, OutstandingToken
 from rest_framework_simplejwt.tokens import RefreshToken
 
+from usuarios.enlaces import usuario_desde_enlace
 from usuarios.exceptions import EnlaceNoValido
 from usuarios.services import (
     completar_registro,
     registro_pendiente,
     solicitar_recuperacion,
     solicitar_registro,
-    usuario_desde_enlace,
 )
 
 from .auth import VistaPublicaAuth, _poner_cookie_refresh
