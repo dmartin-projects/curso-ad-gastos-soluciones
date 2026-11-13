@@ -24,6 +24,7 @@
 		request_body {
 			max_size 12MB # tickets de hasta 10 MB (módulo 74) + la envoltura multipart
 		}
+		# X-Request-ID: el que manda Angular pasa tal cual (Django lo valida, o crea uno si falta o no es válido).
 		reverse_proxy {
 			# Todas las réplicas de "web" (DNS de Docker: un registro A por contenedor), releído cada segundo
 			dynamic a web 8000 {
@@ -34,7 +35,6 @@
 			lb_try_duration 10s
 			lb_try_interval 250ms
 			fail_duration 10s # y la aparta 10 s (comprobación pasiva)
-			header_up X-Request-ID {http.request.uuid}
 		}
 	}
 
