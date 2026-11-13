@@ -79,3 +79,24 @@ def test_zona_horaria_del_hogar_validada(cliente, hogar_con_roles):
     r = c.patch(f"{URL}{hogar.pk}/", {"zona_horaria": "Europe/Narnia"})
     assert r.status_code == 400 and "zona_horaria" in r.json()["errors"]
     assert c.patch(f"{URL}{hogar.pk}/", {"zona_horaria": "America/Mexico_City"}).status_code == 200
+
+
+@pytest.mark.parametrize("operacion", ["cambiar_rol", "quitar_miembro"])
+def test_la_regla_del_ultimo_admin_bloquea_las_filas(hogar_con_roles, operacion):
+    """Dos admins que se degradan a la vez: el segundo tiene que esperar al primero. Eso solo
+    pasa si la consulta que los cuenta lleva FOR UPDATE (count() lo perdería)."""
+    from django.db import connection
+    from django.test.utils import CaptureQueriesContext
+
+    from conftest import MembresiaFactory
+    from hogares import services
+
+    hogar, roles = hogar_con_roles
+    otro_admin = MembresiaFactory(hogar=hogar, rol=Membresia.Rol.ADMIN)
+    with CaptureQueriesContext(connection) as consultas:
+        if operacion == "cambiar_rol":
+            services.cambiar_rol(membresia=otro_admin, rol=Membresia.Rol.MIEMBRO)
+        else:
+            services.quitar_miembro(membresia=otro_admin)
+    bloqueo = [q["sql"] for q in consultas if "FOR UPDATE" in q["sql"]]
+    assert bloqueo and '"rol" = ' in bloqueo[0]

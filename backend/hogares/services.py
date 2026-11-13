@@ -45,11 +45,21 @@ def aceptar_invitacion(*, token: str, usuario) -> Membresia:
     return membresia
 
 
+def _admins_bloqueados(hogar_id: int) -> int:
+    """Bloquea las filas de los administradores del hogar (FOR UPDATE) y dice cuántos quedan.
+
+    Con list() y no con count(): count() es un SELECT COUNT(*) y Django le quita el FOR UPDATE
+    (no se puede bloquear un agregado), así que no bloquearía nada y dos admins degradándose a
+    la vez dejarían el hogar sin administrador. Siempre en el mismo orden (pk): dos transacciones
+    que bloquean las mismas filas en el mismo orden no se quedan esperándose (deadlock)."""
+    admins = Membresia.objects.select_for_update().filter(hogar_id=hogar_id, rol=Membresia.Rol.ADMIN)
+    return len(list(admins.order_by("pk").values_list("pk", flat=True)))
+
+
 @transaction.atomic
 def cambiar_rol(*, membresia: Membresia, rol: str) -> Membresia:
     if membresia.rol == Membresia.Rol.ADMIN and rol != Membresia.Rol.ADMIN:
-        quedan = Membresia.objects.select_for_update().filter(hogar_id=membresia.hogar_id, rol=Membresia.Rol.ADMIN)
-        if quedan.count() <= 1:
+        if _admins_bloqueados(membresia.hogar_id) <= 1:
             raise UltimoAdministrador()
     membresia.rol = rol
     membresia.save(update_fields=["rol"])
@@ -60,7 +70,6 @@ def cambiar_rol(*, membresia: Membresia, rol: str) -> Membresia:
 def quitar_miembro(*, membresia: Membresia) -> None:
     """Expulsar (admin) o salir (uno mismo). Nunca deja el hogar sin administrador."""
     if membresia.rol == Membresia.Rol.ADMIN:
-        quedan = Membresia.objects.select_for_update().filter(hogar_id=membresia.hogar_id, rol=Membresia.Rol.ADMIN)
-        if quedan.count() <= 1:
+        if _admins_bloqueados(membresia.hogar_id) <= 1:
             raise UltimoAdministrador()
     membresia.delete()
