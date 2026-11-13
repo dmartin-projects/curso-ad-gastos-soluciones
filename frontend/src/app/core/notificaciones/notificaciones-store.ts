@@ -1,7 +1,8 @@
 import { inject } from '@angular/core';
-import { patchState, signalStore, withMethods, withState } from '@ngrx/signals';
+import { patchState, signalStore, withHooks, withMethods, withState } from '@ngrx/signals';
 import { firstValueFrom } from 'rxjs';
 
+import { FinDeSesion } from '../auth/fin-de-sesion';
 import { NotificacionRecibida } from './interfaces/notificaciones.models';
 import { NotificacionesApi } from './notificaciones-api';
 
@@ -10,6 +11,10 @@ export const NotificacionesStore = signalStore(
   { providedIn: 'root' },
   withState({ noLeidas: 0, recientes: [] as NotificacionRecibida[] }),
   withMethods((store, api = inject(NotificacionesApi)) => ({
+    /** Al cerrar la sesión: ni el contador ni los títulos del usuario anterior. */
+    vaciar() {
+      patchState(store, { noLeidas: 0, recientes: [] });
+    },
     fijarNoLeidas(noLeidas: number) {
       patchState(store, { noLeidas });
     },
@@ -31,4 +36,9 @@ export const NotificacionesStore = signalStore(
       await firstValueFrom(api.leerTodas());
     },
   })),
+  withHooks({
+    onInit(store, finDeSesion = inject(FinDeSesion)) {
+      finDeSesion.cerrada$.subscribe(() => store.vaciar());
+    },
+  }),
 );

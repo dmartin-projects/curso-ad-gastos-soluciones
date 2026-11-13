@@ -21,6 +21,7 @@ import { APP_CONFIG, RUTA_LOGIN } from '../config';
 import { SIN_AUTH, SIN_AVISO_ERROR } from '../http/contexto';
 import { ErrorApi } from '../http/errores';
 import { conCerrojo } from './cerrojo';
+import { FinDeSesion } from './fin-de-sesion';
 
 const SIN_TOKEN = () => new HttpContext().set(SIN_AUTH, true).set(SIN_AVISO_ERROR, true);
 
@@ -56,6 +57,7 @@ export class AuthStore {
   private readonly api = inject(APP_CONFIG).apiUrl;
   private readonly router = inject(Router);
   private readonly queryClient = inject(QueryClient);
+  private readonly finDeSesion = inject(FinDeSesion);
 
   private readonly _access = signal<string | null>(null);
   readonly access = this._access.asReadonly();
@@ -156,6 +158,7 @@ export class AuthStore {
     this._access.set(null);
     this.usuario.set(null);
     this.queryClient.clear(); // los datos cacheados eran de otro usuario
+    this.finDeSesion.avisar(); // los stores de estado de cliente se vacían (FinDeSesion)
   }
 
   private avisarOtrasPestanas(): void {
