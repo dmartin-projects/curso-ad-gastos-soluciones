@@ -21,6 +21,7 @@ from core.auditoria import registrar
 from core.hojas_de_calculo import texto_csv
 from core.idempotencia import CABECERA_IDEMPOTENCIA, idempotente
 from core.models import RegistroAuditoria
+from core.streaming import en_asincrono
 from finanzas import dashboard, exportacion
 from finanzas.exceptions import CuentaConMovimientos
 from finanzas.models import Categoria, Comercio, Cuenta, Movimiento, Presupuesto
@@ -290,10 +291,12 @@ class MovimientoViewSet(DelHogarViewSet):
             )
             for f, c, i, cu, ca, e in qs.iterator(chunk_size=2000)
         )
+        # Asíncrono: con ASGI, un generador síncrono se consumiría entero antes de enviar nada (core/streaming.py)
         respuesta = StreamingHttpResponse(
-            (x for bloque in ([cabecera], filas) for x in bloque), content_type="text/csv; charset=utf-8"
+            en_asincrono(x for bloque in ([cabecera], filas) for x in bloque), content_type="text/csv; charset=utf-8"
         )
         respuesta["Content-Disposition"] = f'attachment; filename="movimientos-{self.hogar.pk}.csv"'
+        respuesta["X-Accel-Buffering"] = "no"  # y que el proxy no lo acumule tampoco (módulo 65)
         return respuesta
 
     @extend_schema(
