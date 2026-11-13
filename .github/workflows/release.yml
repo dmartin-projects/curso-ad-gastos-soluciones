@@ -62,21 +62,30 @@ jobs:
     concurrency: produccion           # nunca dos despliegues a la vez
     steps:
       - uses: actions/checkout@v4
-      - name: Copiar compose e infra
-        uses: appleboy/scp-action@v0.1.7
-        with:
-          host: ${{ secrets.SERVIDOR_HOST }}
-          username: ${{ secrets.SERVIDOR_USUARIO }}
-          key: ${{ secrets.SERVIDOR_SSH_KEY }}
-          source: "compose.prod.yaml,infra/desplegar.sh,infra/backup.sh"
-          target: /opt/gastos
-      - name: Desplegar
-        uses: appleboy/ssh-action@v1
+      # ssh y tar del runner, sin actions de terceros: una action fijada por etiqueta (@v1) puede cambiar sin que
+      # cambie la etiqueta, y recibiría la clave SSH de producción
+      - name: Preparar SSH
         env:
-          VERSION: ${{ github.ref_name }} # como variable: dentro del texto del script, una tag v1$(…) se ejecutaría en el servidor
-        with:
-          host: ${{ secrets.SERVIDOR_HOST }}
-          username: ${{ secrets.SERVIDOR_USUARIO }}
-          key: ${{ secrets.SERVIDOR_SSH_KEY }}
-          envs: VERSION
-          script: cd /opt/gastos && ./infra/desplegar.sh
+          SSH_KEY: ${{ secrets.SERVIDOR_SSH_KEY }}
+          KNOWN_HOSTS: ${{ secrets.SERVIDOR_KNOWN_HOSTS }} # la huella de la VM: sin ella, ssh confiaría en quien conteste
+        run: |
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$SSH_KEY" > ~/.ssh/despliegue && chmod 600 ~/.ssh/despliegue
+          printf '%s\n' "$KNOWN_HOSTS" > ~/.ssh/known_hosts
+      - name: Copiar compose e infra
+        env:
+          SERVIDOR: ${{ secrets.SERVIDOR_USUARIO }}@${{ secrets.SERVIDOR_HOST }}
+        run: |
+          tar -cf - compose.prod.yaml infra/desplegar.sh infra/backup.sh \
+            | ssh -i ~/.ssh/despliegue -o StrictHostKeyChecking=yes "$SERVIDOR" "tar -xf - -C /opt/gastos"
+      - name: Desplegar
+        env:
+          SERVIDOR: ${{ secrets.SERVIDOR_USUARIO }}@${{ secrets.SERVIDOR_HOST }}
+          VERSION: ${{ github.ref_name }} # como variable: dentro del texto del script, una tag v1$(…) se ejecutaría
+        run: |
+          # La orden remota es TEXTO que interpreta el shell del servidor: solo una versión con el formato esperado
+          [[ $VERSION =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "::error::Versión no válida: $VERSION"; exit 1; }
+          ssh -i ~/.ssh/despliegue -o StrictHostKeyChecking=yes "$SERVIDOR" "cd /opt/gastos && VERSION=$VERSION ./infra/desplegar.sh"
+      - name: Borrar la clave del runner
+        if: always()
+        run: rm -f ~/.ssh/despliegue
