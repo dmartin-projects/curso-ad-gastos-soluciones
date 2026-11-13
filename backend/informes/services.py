@@ -116,18 +116,28 @@ def generar(hogar_id: int, mes: date, *, tipo: str = T.MENSUAL, usuario=None, en
         mes = mes.replace(month=1, day=1)
     contenido = pdf(hogar, mes, tipo=tipo)  # fuera de la transacción: puede tardar segundos
     with transaction.atomic():
-        informe = InformeMensual.objects.select_for_update().filter(hogar=hogar, tipo=tipo, mes=mes).first()
+        # Se bloquea el HOGAR, no el informe: la primera vez el informe no existe, y un SELECT … FOR UPDATE que no
+        # encuentra filas no bloquea nada. Dos generaciones a la vez (Beat y un usuario) acabarían las dos en un
+        # INSERT, y la segunda, en un IntegrityError por la restricción única. Así, la segunda espera y ve la fila.
+        Hogar.objects.select_for_update().filter(pk=hogar_id).exists()
+        informe = InformeMensual.objects.filter(hogar=hogar, tipo=tipo, mes=mes).first()
         anterior = informe.archivo.name if informe else None
         if informe is None:
             informe = InformeMensual(hogar=hogar, tipo=tipo, mes=mes)
         informe.generado_por = usuario
         informe.tamano = len(contenido)
         informe.archivo.save("informe.pdf", ContentFile(contenido), save=False)
+        # El email: si lo pide alguien, cada vez que lo pide; el automático (sin usuario), solo la primera vez
+        enviar = enviar and (usuario is not None or informe.enviado_en is None)
+        if enviar:
+            informe.enviado_en = timezone.now()
         informe.save()
         if anterior:
             storage = informe.archivo.storage
             transaction.on_commit(lambda: storage.delete(anterior))
-        transaction.on_commit(lambda: informe_generado.send(sender=InformeMensual, informe=informe, enviar=enviar))
+        transaction.on_commit(
+            lambda: informe_generado.send_robust(sender=InformeMensual, informe=informe, enviar=enviar)
+        )
         if enviar:
             transaction.on_commit(lambda: enviar_a_miembros(informe))
     return informe

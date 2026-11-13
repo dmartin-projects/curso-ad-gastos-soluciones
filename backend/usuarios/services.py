@@ -1,6 +1,7 @@
 from django.contrib.auth import get_user_model
 from django.db import transaction
 
+from .signals import sesiones_revocadas
 from .tasks import enviar_email_completar_registro, enviar_email_cuenta_existente, enviar_email_recuperacion
 
 Usuario = get_user_model()
@@ -45,3 +46,8 @@ def solicitar_recuperacion(email: str) -> None:
         _enviar(enviar_email_completar_registro, usuario)
     elif usuario.is_active:
         _enviar(enviar_email_recuperacion, usuario)
+
+
+def avisar_sesiones_revocadas(usuario_id: int) -> None:
+    """Al confirmarse: quien tenga un WebSocket abierto de esta cuenta lo pierde (notificaciones/receivers.py)."""
+    transaction.on_commit(lambda: sesiones_revocadas.send_robust(sender=Usuario, usuario_id=usuario_id))

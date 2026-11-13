@@ -83,3 +83,34 @@ async def test_si_le_quitan_de_un_hogar_se_cierra_para_reconectar():
 
     salida = await ws.receive_output()
     assert salida == {"type": "websocket.close", "code": 4000}
+
+
+def _desactivar(usuario):
+    from rest_framework.test import APIClient
+
+    soporte = APIClient()
+    soporte.force_authenticate(UsuarioFactory(is_staff=True, is_superuser=True))
+    return soporte.patch(f"/api/v1/backoffice/usuarios/{usuario.pk}/", {"is_active": False}).status_code
+
+
+def _cambiar_password(usuario):
+    from rest_framework.test import APIClient
+
+    c = APIClient()
+    c.force_authenticate(usuario)
+    datos = {"actual": "clave-segura-123", "nueva": "otra-clave-larga-99"}
+    return c.post("/api/v1/auth/cambiar-password/", datos).status_code
+
+
+@pytest.mark.parametrize("revocar", [_desactivar, _cambiar_password])
+async def test_desactivar_la_cuenta_o_cambiar_la_contrasena_cierra_el_socket(revocar):
+    """El ticket autentica la apertura; después el socket no vuelve a preguntar. Sin esto, un usuario desactivado
+    seguiría recibiendo los avisos de sus hogares hasta cerrar la pestaña."""
+    usuario = await sync_to_async(UsuarioFactory)()
+    ws, conectado, _ = await conectar(usuario)
+    assert conectado
+    await ws.receive_json_from()
+
+    assert await sync_to_async(revocar)(usuario) in (200, 204)
+
+    assert await ws.receive_output() == {"type": "websocket.close", "code": 4401}

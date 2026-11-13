@@ -29,7 +29,7 @@ A = FilaImportacion.Accion
 
 def _avisar(senal, importacion_id: int) -> None:
     transaction.on_commit(
-        lambda: senal.send(sender=Importacion, importacion=Importacion.objects.get(pk=importacion_id))
+        lambda: senal.send_robust(sender=Importacion, importacion=Importacion.objects.get(pk=importacion_id))
     )
 
 
@@ -230,7 +230,9 @@ def finalizar(importacion_id: int) -> Importacion:
     imp.save(update_fields=["estado", "terminado_en", "actualizado"])
     # bulk_create no emite post_save: se avisa explícitamente a quien cachea o vigila presupuestos
     meses = _meses(imp.filas.exclude(movimiento=None))
-    transaction.on_commit(lambda: movimientos_cambiados.send(sender=Movimiento, hogar_id=imp.hogar_id, meses=meses))
+    transaction.on_commit(
+        lambda: movimientos_cambiados.send_robust(sender=Movimiento, hogar_id=imp.hogar_id, meses=meses)
+    )
     _avisar(importacion_terminada, imp.pk)
     return imp
 
@@ -260,7 +262,9 @@ def deshacer(imp: Importacion) -> Importacion:
     Movimiento.objects.filter(pk__in=imp.filas.filter(accion=A.CONCILIAR).values("movimiento")).update(huella="")
     imp.estado = E.DESHECHA
     imp.save(update_fields=["estado", "actualizado"])
-    transaction.on_commit(lambda: movimientos_cambiados.send(sender=Movimiento, hogar_id=imp.hogar_id, meses=meses))
+    transaction.on_commit(
+        lambda: movimientos_cambiados.send_robust(sender=Movimiento, hogar_id=imp.hogar_id, meses=meses)
+    )
     return imp
 
 

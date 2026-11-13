@@ -68,6 +68,62 @@ def test_la_tarea_de_beat_genera_el_mes_anterior_una_sola_vez(hogar_con_datos, t
     assert generar_informes_mensuales() == 0  # relanzarla no duplica nada
 
 
+def test_el_informe_automatico_se_manda_una_vez_y_el_que_pide_alguien_cada_vez(
+    hogar_con_datos, django_capture_on_commit_callbacks
+):
+    """La coordinadora relanzada o una tarea que se vuelve a entregar (acks_late) generan el informe otra vez, pero el
+    email no sale dos veces (enviado_en). Si un miembro pide que se mande, se manda."""
+    hogar, roles = hogar_con_datos
+    with django_capture_on_commit_callbacks(execute=True):
+        services.generar(hogar.pk, OCT)  # Beat
+        services.generar(hogar.pk, OCT)  # Beat, otra vez
+    assert len(mail.outbox) == 3  # uno por miembro, una vez
+    with django_capture_on_commit_callbacks(execute=True):
+        services.generar(hogar.pk, OCT, usuario=roles["admin"], enviar=True)
+    assert len(mail.outbox) == 6
+
+
+def test_relanzar_la_coordinadora_no_vuelve_a_encolar_lo_que_espera(hogar_con_datos, time_machine, mocker):
+    """El exclude solo ve los informes YA generados; los que siguen en la cola los salta la reserva."""
+    from informes import tasks
+
+    encolar = mocker.patch.object(tasks.generar_informe, "delay")
+    time_machine.move_to(datetime(2026, 11, 1, 7, 0, tzinfo=ZoneInfo("Europe/Madrid")))
+    assert generar_informes_mensuales() == 1
+    assert generar_informes_mensuales() == 0  # ninguno se ha generado todavía: siguen en la cola
+    assert encolar.call_count == 1
+    time_machine.move_to(datetime(2026, 11, 1, 8, 0, tzinfo=ZoneInfo("Europe/Madrid")))
+    assert generar_informes_mensuales() == 1  # una hora después, si sigue sin informe, se vuelve a intentar
+
+
+@pytest.mark.django_db(transaction=True)
+def test_dos_generaciones_a_la_vez_la_primera_vez_no_chocan(hogar_con_datos, mocker):
+    """El SELECT … FOR UPDATE del informe no bloquea nada cuando aún no existe: se bloquea el hogar."""
+    import threading
+
+    from django.db import connection
+
+    hogar, _ = hogar_con_datos
+    mocker.patch.object(services, "pdf", return_value=b"%PDF-1.7 informe")
+    errores, barrera = [], threading.Barrier(2)
+
+    def generar():
+        try:
+            barrera.wait()
+            services.generar(hogar.pk, OCT, enviar=False)
+        except Exception as e:  # noqa: BLE001  (se comprueba abajo)
+            errores.append(e)
+        finally:
+            connection.close()
+
+    hilos = [threading.Thread(target=generar) for _ in range(2)]
+    for h in hilos:
+        h.start()
+    for h in hilos:
+        h.join()
+    assert errores == [] and InformeMensual.objects.filter(hogar=hogar, mes=OCT).count() == 1
+
+
 def hogar_en(zona: str, mes: date) -> HogarFactory:
     hogar = HogarFactory(zona_horaria=zona)
     MovimientoFactory(cuenta=CuentaFactory(hogar=hogar), fecha=mes.replace(day=10))

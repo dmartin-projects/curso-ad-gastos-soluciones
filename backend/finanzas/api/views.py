@@ -212,7 +212,7 @@ class MovimientoViewSet(DelHogarViewSet):
                 registrar(mov, RegistroAuditoria.Accion.MODIFICAR, request.user, antes=antes[mov.pk])
             # update() no emite post_save: se avisa a mano (dashboard y presupuestos, módulos 76 y 77)
             transaction.on_commit(
-                lambda: movimientos_cambiados.send(sender=Movimiento, hogar_id=self.hogar.pk, meses=meses)
+                lambda: movimientos_cambiados.send_robust(sender=Movimiento, hogar_id=self.hogar.pk, meses=meses)
             )
         return Response({"actualizados": n})
 

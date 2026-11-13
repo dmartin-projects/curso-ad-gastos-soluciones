@@ -42,9 +42,10 @@ def fusionar_comercios(origen: list[int], destino: int, usuario) -> dict:
     por_hogar: dict[int, set] = {}
     for hogar_id, mes in afectados:
         por_hogar.setdefault(hogar_id, set()).add(mes)
-    transaction.on_commit(
-        lambda: [
-            movimientos_cambiados.send(sender=Movimiento, hogar_id=h, meses=meses) for h, meses in por_hogar.items()
-        ]
-    )
+
+    def avisar():
+        for h, meses in por_hogar.items():
+            movimientos_cambiados.send_robust(sender=Movimiento, hogar_id=h, meses=meses)
+
+    transaction.on_commit(avisar)
     return {"reasignados": reasignados, "borrados": len(duplicados)}

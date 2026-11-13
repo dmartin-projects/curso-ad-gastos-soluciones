@@ -6,12 +6,14 @@ from zoneinfo import ZoneInfo
 from celery import shared_task
 from django.conf import settings
 from django.contrib.auth import get_user_model
+from django.core.cache import cache
 from django.core.mail import EmailMultiAlternatives
 from django.tasks import task
 from django.template.loader import render_to_string
 from django.utils import timezone, translation
 from django.utils.translation import gettext as _
 
+from core.emails import enviar_con_reintentos
 from finanzas import dashboard
 from finanzas.models import Movimiento
 from hogares.models import Hogar
@@ -36,7 +38,8 @@ def mes_a_informar(ahora_local) -> date | None:
 def generar_informes_mensuales() -> int:
     """Coordinadora, CADA HORA (Celery Beat): en cada zona horaria donde ya son las 7:00 del día 1, encola UNA
     tarea por hogar que aún no tenga su informe (módulo 26). Durante el resto del día 1 recoge los que una
-    hora caída se dejara; el `exclude` hace que relanzarla no duplique nada."""
+    hora caída se dejara. Relanzarla no duplica nada: el `exclude` salta los hechos, la reserva los que esperan
+    en la cola y `enviado_en` que el email salga dos veces."""
     ahora, total = timezone.now(), 0
     for zona in Hogar.objects.order_by().values_list("zona_horaria", flat=True).distinct():
         if (mes := mes_a_informar(ahora.astimezone(ZoneInfo(zona)))) is None:
@@ -48,10 +51,16 @@ def generar_informes_mensuales() -> int:
             .exclude(pk__in=ya_hechos)
             .values_list("pk", flat=True)
         )
+        encolados = 0
         for hogar_id in pendientes:
-            generar_informe.delay(hogar_id, mes.isoformat())
-        logger.info("Informes de %s encolados en %s: %s", f"{mes:%Y-%m}", zona, len(pendientes))
-        total += len(pendientes)
+            # El exclude solo ve los informes YA generados: relanzada dentro de la misma hora (Beat que se reinicia),
+            # volvería a encolar todos los que siguen en la cola. La reserva lo evita; el email, de todas formas,
+            # sale una sola vez (enviado_en). Caduca antes de la siguiente hora, que recoge los que fallaron.
+            if cache.add(f"informes:reservado:{hogar_id}:{mes:%Y-%m}", 1, timeout=50 * 60):
+                generar_informe.delay(hogar_id, mes.isoformat())
+                encolados += 1
+        logger.info("Informes de %s encolados en %s: %s", f"{mes:%Y-%m}", zona, encolados)
+        total += encolados
     return total
 
 
@@ -65,9 +74,12 @@ def generar_informes_anuales() -> int:
     )
     ya_hechos = InformeMensual.objects.filter(tipo=InformeMensual.Tipo.ANUAL, mes=enero).values("hogar_id")
     pendientes = Hogar.objects.filter(pk__in=con_movimientos).exclude(pk__in=ya_hechos).values_list("pk", flat=True)
-    for hogar_id in pendientes:
-        generar_informe.delay(hogar_id, enero.isoformat(), tipo=InformeMensual.Tipo.ANUAL)
-    return len(pendientes)
+    encolados = 0
+    for hogar_id in pendientes:  # la misma reserva que los mensuales: relanzarla no encola dos veces
+        if cache.add(f"informes:reservado:{hogar_id}:{anio}", 1, timeout=50 * 60):
+            generar_informe.delay(hogar_id, enero.isoformat(), tipo=InformeMensual.Tipo.ANUAL)
+            encolados += 1
+    return encolados
 
 
 @shared_task(acks_late=True, autoretry_for=(OSError,), retry_backoff=60, max_retries=3)
@@ -78,7 +90,7 @@ def generar_informe(
     return services.generar(hogar_id, date.fromisoformat(mes), tipo=tipo, usuario=usuario, enviar=enviar).pk
 
 
-@task(queue_name="emails")  # django.tasks: un email por destinatario, con reintento independiente
+@task(queue_name="emails")  # django.tasks: un email por destinatario (y sus reintentos, core/emails.py)
 def enviar_informe(informe_id: int, usuario_id: int) -> None:
     informe = InformeMensual.objects.select_related("hogar").get(pk=informe_id)
     usuario = get_user_model().objects.get(pk=usuario_id)
@@ -119,4 +131,4 @@ def enviar_informe(informe_id: int, usuario_id: int) -> None:
         mensaje.attach_alternative(render_to_string("informes/email_informe.html", contexto), "text/html")
     with informe.archivo.open("rb") as f:
         mensaje.attach(f"gastos-{informe.periodo}.pdf", f.read(), "application/pdf")
-    mensaje.send()
+    enviar_con_reintentos(mensaje.send)

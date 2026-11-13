@@ -8,6 +8,7 @@ from rest_framework_simplejwt.tokens import RefreshToken
 from usuarios.enlaces import usuario_desde_enlace
 from usuarios.exceptions import EnlaceNoValido
 from usuarios.services import (
+    avisar_sesiones_revocadas,
     completar_registro,
     registro_pendiente,
     solicitar_recuperacion,
@@ -92,6 +93,7 @@ class CambiarPassword(generics.GenericAPIView):
         # también el de esta pestaña: se le da un par nuevo, y quien cambia la contraseña sigue dentro
         for t in OutstandingToken.objects.filter(user=request.user):
             BlacklistedToken.objects.get_or_create(token=t)
+        avisar_sesiones_revocadas(request.user.pk)  # los WebSocket abiertos, fuera (el de esta pestaña reconecta)
         refresh = RefreshToken.for_user(request.user)
         response = Response({"access": str(refresh.access_token)})
         _poner_cookie_refresh(response, str(refresh))
@@ -120,4 +122,5 @@ class ConfirmarRecuperacion(VistaPublicaAuth):  # base de la sección 4
         # Como al cambiarla: quien recupera la contraseña suele creer que alguien más la tiene. Fuera todas
         for t in OutstandingToken.objects.filter(user=usuario):
             BlacklistedToken.objects.get_or_create(token=t)
+        avisar_sesiones_revocadas(usuario.pk)
         return Response(status=204)

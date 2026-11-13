@@ -39,6 +39,7 @@ from importaciones.models import Importacion
 from tickets import services as tickets
 from tickets.exceptions import EstadoNoPermitido as TicketNoReprocesable
 from tickets.models import Ticket
+from usuarios.services import avisar_sesiones_revocadas
 
 from . import serializers as s
 
@@ -231,7 +232,10 @@ class UsuarioSoporteViewSet(mixins.UpdateModelMixin, viewsets.ReadOnlyModelViewS
         antes = model_to_dict(serializer.instance, fields=["is_active"])
         usuario = serializer.save()
         # un usuario desactivado deja de poder usar su access token en la siguiente petición:
-        # JWTAuthentication rechaza a los usuarios inactivos (módulo 35)
+        # JWTAuthentication rechaza a los usuarios inactivos (módulo 35). Y su WebSocket abierto, que no vuelve a
+        # preguntar, se cierra (módulo 76)
+        if antes["is_active"] and not usuario.is_active:
+            avisar_sesiones_revocadas(usuario.pk)
         registrar(usuario, M, self.request.user, antes=antes)
 
 
@@ -273,7 +277,7 @@ class MovimientoSoporteViewSet(viewsets.ReadOnlyModelViewSet):
             for mov in Movimiento.objects.filter(pk__in=antes):
                 registrar(mov, M, request.user, antes=antes[mov.pk])
             transaction.on_commit(
-                lambda: movimientos_cambiados.send(sender=Movimiento, hogar_id=categoria.hogar_id, meses=meses)
+                lambda: movimientos_cambiados.send_robust(sender=Movimiento, hogar_id=categoria.hogar_id, meses=meses)
             )
         return Response({"hechos": n, "omitidos": len(set(ids)) - n})
 

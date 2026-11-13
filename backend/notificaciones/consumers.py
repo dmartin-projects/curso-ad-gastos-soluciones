@@ -45,6 +45,9 @@ class NotificacionesConsumer(AsyncJsonWebsocketConsumer):
     async def grupos_cambiados(self, evento):
         await self.close(code=4000)  # el cliente reconecta y recibe los grupos actualizados
 
+    async def sesion_cerrada(self, evento):
+        await self.close(code=4401)  # como un ticket que no vale: si la sesión sigue (otra pestaña), reconecta
+
     @database_sync_to_async
     def _estado_inicial(self, usuario):
         hogares = list(Membresia.objects.filter(usuario=usuario).values_list("hogar_id", flat=True))

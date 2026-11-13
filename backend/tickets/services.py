@@ -44,7 +44,7 @@ def _encolar(ticket_id: int) -> None:
 
 
 def _terminado(ticket: Ticket) -> None:
-    transaction.on_commit(lambda: ticket_terminado.send(sender=Ticket, ticket=ticket))
+    transaction.on_commit(lambda: ticket_terminado.send_robust(sender=Ticket, ticket=ticket))
 
 
 # ── 1. Subida ──

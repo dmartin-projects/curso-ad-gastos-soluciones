@@ -18,9 +18,10 @@ from importaciones.signals import importacion_analizada, importacion_progreso, i
 from informes.signals import informe_generado
 from tickets.models import Ticket
 from tickets.signals import ticket_terminado
+from usuarios.signals import sesiones_revocadas
 
 from .models import Notificacion
-from .services import avisar_cambio_de_grupos, emitir_a_hogar, notificar
+from .services import avisar_cambio_de_grupos, cerrar_sockets, emitir_a_hogar, notificar
 
 T = Notificacion.Tipo
 
@@ -208,3 +209,8 @@ def al_terminar_exportacion(sender, hogar, usuario_id, archivo, **kwargs):
         hogar=hogar,
         enlace=f"/hogares/{hogar.pk}/movimientos",
     )
+
+
+@receiver(sesiones_revocadas, dispatch_uid="notif_sesiones_revocadas")
+def al_revocar_sesiones(sender, usuario_id, **kwargs):
+    cerrar_sockets(usuario_id)  # usuarios la envía al confirmarse el cambio

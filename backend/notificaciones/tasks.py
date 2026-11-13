@@ -5,6 +5,8 @@ from django.tasks import task
 from django.utils import translation
 from django.utils.translation import gettext as _
 
+from core.emails import enviar_con_reintentos
+
 from .models import Notificacion
 from .services import emitir_a_hogar, limpiar_leidas
 
@@ -14,7 +16,7 @@ def enviar_email_notificacion(notificacion_id: int) -> None:
     n = Notificacion.objects.select_related("usuario").get(pk=notificacion_id)
     with translation.override(n.usuario.idioma):
         cuerpo = f"{n.mensaje}\n\n{_('Ábrelo en la app')}: {settings.FRONTEND_URL}{n.enlace}"
-        send_mail(n.titulo, cuerpo, None, [n.usuario.email])
+        enviar_con_reintentos(lambda: send_mail(n.titulo, cuerpo, None, [n.usuario.email]))
 
 
 @shared_task(ignore_result=True)

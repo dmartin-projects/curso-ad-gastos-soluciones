@@ -88,6 +88,11 @@ def marcar_leidas(usuario, ids=None) -> int:
     return qs.update(leida=True, leida_en=timezone.now())
 
 
+def cerrar_sockets(usuario_id: int) -> None:
+    """Sus sesiones ya no valen (contraseña cambiada, cuenta desactivada): sus sockets abiertos, tampoco."""
+    emitir_a_usuario(usuario_id, "sesion.cerrada", {})
+
+
 def avisar_cambio_de_grupos(usuario_id: int) -> None:
     """La membresía cambió: el consumer se cierra para que el cliente reconecte con los grupos nuevos."""
     emitir_a_usuario(usuario_id, "grupos.cambiados", {})

@@ -11,6 +11,9 @@ from .services.categorias import crear_categorias_por_defecto
 
 # Cambios en bloque que NO emiten post_save (bulk_create, update, delete de QuerySet).
 # Argumentos: hogar_id, meses (set de date, día 1). Lo escuchan el dashboard (77) y las alertas (76).
+# Se envía con send_robust() y en on_commit: el movimiento ya está guardado, así que un receiver que falla (Redis o
+# RabbitMQ caídos) no puede convertir la respuesta en un 500 (el usuario reintentaría y lo duplicaría) ni dejar sin
+# ejecutar a los demás, como haría send(). Django registra el error de cada receiver que falla (send_robust lo loguea).
 movimientos_cambiados = Signal()
 
 # Exportación a Excel terminada. Argumentos: hogar, usuario_id, archivo (identificador para descargarla).
@@ -27,13 +30,13 @@ def al_cambiar_movimiento(sender, instance, **kwargs):
     """Cambios de uno en uno (API, backoffice, tickets) → la misma señal que los cambios en bloque."""
     hogar_id, meses = instance.hogar_id, instance.meses_afectados()
     instance._fecha_cargada = instance.fecha  # el siguiente save() de esta misma instancia parte de aquí
-    transaction.on_commit(lambda: movimientos_cambiados.send(sender=Movimiento, hogar_id=hogar_id, meses=meses))
+    transaction.on_commit(lambda: movimientos_cambiados.send_robust(sender=Movimiento, hogar_id=hogar_id, meses=meses))
 
 
 @receiver([post_save, post_delete], sender=Presupuesto, dispatch_uid="finanzas_presupuesto_cambiado")
 def al_cambiar_presupuesto(sender, instance, **kwargs):
     hogar_id, meses = instance.hogar_id, {instance.mes}
-    transaction.on_commit(lambda: movimientos_cambiados.send(sender=Presupuesto, hogar_id=hogar_id, meses=meses))
+    transaction.on_commit(lambda: movimientos_cambiados.send_robust(sender=Presupuesto, hogar_id=hogar_id, meses=meses))
 
 
 # Borrar una categoría deja sus movimientos sin categoría (on_delete=SET_NULL) con un UPDATE en bloque, sin
@@ -48,7 +51,9 @@ def antes_de_borrar_categoria(sender, instance, **kwargs):
 def al_borrar_categoria(sender, instance, **kwargs):
     if meses := getattr(instance, "_meses_afectados", None):
         hogar_id = instance.hogar_id
-        transaction.on_commit(lambda: movimientos_cambiados.send(sender=Categoria, hogar_id=hogar_id, meses=meses))
+        transaction.on_commit(
+            lambda: movimientos_cambiados.send_robust(sender=Categoria, hogar_id=hogar_id, meses=meses)
+        )
 
 
 @receiver(movimientos_cambiados, dispatch_uid="finanzas_comprobar_presupuestos")
