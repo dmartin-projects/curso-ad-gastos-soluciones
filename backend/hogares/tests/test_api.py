@@ -58,6 +58,14 @@ def test_no_se_puede_quitar_el_ultimo_admin(cliente, hogar_con_roles):
     assert r.status_code == 409 and r.json()["type"] == "ultimo_administrador"
 
 
+def test_un_patch_sin_rol_no_cambia_nada(cliente, hogar_con_roles):
+    # PATCH es parcial: sin "rol", validated_data no lo trae (antes, un KeyError: 500)
+    hogar, roles = hogar_con_roles
+    m = Membresia.objects.get(hogar=hogar, usuario=roles["miembro"])
+    r = cliente(roles["admin"]).patch(f"{URL}{hogar.pk}/miembros/{m.pk}/", {}, format="json")
+    assert r.status_code == 200 and r.json()["rol"] == "miembro"
+
+
 def test_el_unico_admin_no_puede_expulsarse(cliente, hogar_con_roles):
     hogar, roles = hogar_con_roles
     m = Membresia.objects.get(hogar=hogar, usuario=roles["admin"])

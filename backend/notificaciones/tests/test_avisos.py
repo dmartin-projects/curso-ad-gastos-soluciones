@@ -72,6 +72,27 @@ def test_al_volver_por_debajo_la_alerta_se_rearma(escenario):
     assert p.alerta_enviada is False
 
 
+def test_si_el_aviso_falla_la_alerta_no_queda_marcada_y_el_reintento_avisa(escenario, monkeypatch):
+    # El UPDATE y el aviso van en la misma transacción: sin ella, la marca quedaba en True y la alerta se perdía
+    from finanzas.services import presupuestos
+
+    hogar, _, cuenta, super_ = escenario
+    p = Presupuesto.objects.create(hogar=hogar, categoria=super_, mes=date(2026, 10, 1), importe=Decimal("100"))
+    MovimientoFactory(cuenta=cuenta, categoria=super_, fecha=HOY, importe=Decimal("-150"))
+    meses = [date(2026, 10, 1)]
+
+    def falla(**kwargs):
+        raise RuntimeError("la base de datos, al guardar la notificación")
+
+    monkeypatch.setattr(presupuestos.presupuesto_superado, "send", falla)
+    with pytest.raises(RuntimeError):
+        comprobar_presupuestos(hogar.pk, meses)
+    p.refresh_from_db()
+    assert p.alerta_enviada is False
+    monkeypatch.undo()
+    assert comprobar_presupuestos(hogar.pk, meses) == [p]  # el reintento de la tarea sí avisa
+
+
 def test_recategorizar_en_bloque_tambien_avisa(escenario, cliente, django_capture_on_commit_callbacks):
     hogar, roles, cuenta, super_ = escenario
     movs = MovimientoFactory.create_batch(3, cuenta=cuenta, fecha=date(2026, 9, 10))

@@ -71,7 +71,9 @@ class MiembrosViewSet(
         return Membresia.objects.filter(hogar=self.hogar).select_related("usuario").order_by("creado")
 
     def perform_update(self, serializer):
-        services.cambiar_rol(membresia=serializer.instance, rol=serializer.validated_data["rol"])
+        # PATCH es parcial: sin "rol" (un {} o solo campos de lectura) no cambia nada, en vez de un KeyError (500)
+        rol = serializer.validated_data.get("rol", serializer.instance.rol)
+        services.cambiar_rol(membresia=serializer.instance, rol=rol)
 
     def perform_destroy(self, instance):
         es_uno_mismo = instance.usuario_id == self.request.user.pk

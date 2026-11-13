@@ -1,5 +1,6 @@
 from decimal import Decimal
 
+from django.db import transaction
 from django.dispatch import Signal
 
 from ..models import Presupuesto
@@ -22,11 +23,15 @@ def comprobar_presupuestos(hogar_id: int, meses) -> list[Presupuesto]:
     for p in Presupuesto.objects.filter(hogar_id=hogar_id, mes__in=meses).con_gastado().select_related("categoria"):
         superado = abs(p.gastado) >= p.importe
         casi = abs(p.gastado) >= p.importe * UMBRAL_AVISO
-        if _cambiar(p, "alerta_enviada", superado) and superado:
-            superados.append(p)
-            presupuesto_superado.send(sender=Presupuesto, presupuesto=p)
-        if _cambiar(p, "aviso_enviado", casi) and casi and not superado:
-            presupuesto_casi_agotado.send(sender=Presupuesto, presupuesto=p)
+        # Cada UPDATE con su aviso, en la misma transacción (la Notificacion es una fila): si el receiver falla, la
+        # marca se deshace y el reintento de la tarea avisa. Sin ella, la alerta quedaba "enviada" sin haberse enviado
+        with transaction.atomic():
+            if _cambiar(p, "alerta_enviada", superado) and superado:
+                superados.append(p)
+                presupuesto_superado.send(sender=Presupuesto, presupuesto=p)
+        with transaction.atomic():
+            if _cambiar(p, "aviso_enviado", casi) and casi and not superado:
+                presupuesto_casi_agotado.send(sender=Presupuesto, presupuesto=p)
     return superados
 
 
