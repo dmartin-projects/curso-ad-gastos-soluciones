@@ -42,6 +42,21 @@ def test_csv_con_cargo_y_abono_en_columnas_separadas():
     assert lectura.filas[2].concepto == "AMAZON EU, SARL"
 
 
+def test_los_ceros_de_relleno_en_cargo_o_abono_no_cambian_el_importe():
+    # Muchos bancos escriben "0,00" en la columna que no toca: el ingreso no puede leerse como 0
+    contenido = b"Fecha;Concepto;Cargo;Abono\n01/10/2026;NOMINA;0,00;2.100,00\n02/10/2026;LUZ;45,30;0,00\n"
+    lectura = leer(contenido, "csv")
+    assert [f.importe for f in lectura.filas] == [Decimal("2100.00"), Decimal("-45.30")]
+
+
+def test_una_fila_de_importe_cero_se_ignora_con_aviso():
+    # Si llegara a la importación, la constraint movimiento_importe_no_cero haría fallar el lote entero
+    contenido = b"Fecha;Concepto;Importe\n01/10/2026;COMISION MANTENIMIENTO;0,00\n02/10/2026;LUZ;-45,30\n"
+    lectura = leer(contenido, "csv")
+    assert [f.concepto for f in lectura.filas] == ["LUZ"]
+    assert lectura.avisos == [{"linea": 2, "mensaje": "Fila sin importe: se ignora."}]
+
+
 def test_filas_ilegibles_se_avisan_sin_parar_la_importacion():
     contenido = b"Fecha;Concepto;Importe\n01/10/2026;OK;-1,00\n31/02/2026;FECHA IMPOSIBLE;-2,00\n"
     lectura = leer(contenido, "csv")
