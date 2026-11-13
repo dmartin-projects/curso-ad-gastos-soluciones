@@ -90,7 +90,11 @@ jobs:
         run: uv run python manage.py check --deploy --fail-level WARNING
 
       - name: Auditoría de dependencias
-        run: uvx pip-audit --strict
+        # Las del PROYECTO, las de uv.lock: sin -r, pip-audit audita el entorno donde corre, que con uvx es el suyo
+        # propio (pip-audit y sus dependencias) y saldría limpio aunque Django tuviera un CVE
+        run: |
+          uv export --frozen --no-emit-project --quiet -o requisitos.txt
+          uvx pip-audit --strict --disable-pip -r requisitos.txt
         continue-on-error: true                 # informa sin bloquear (decide tu política)
 
   frontend:
