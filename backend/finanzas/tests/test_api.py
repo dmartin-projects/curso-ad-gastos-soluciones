@@ -210,6 +210,13 @@ def test_presupuesto_con_gastado_incluye_subcategorias(cliente, escenario):
     assert r.json()[0]["gastado"] == "-50.00" and r.json()[0]["porcentaje"] == 50
 
 
+def test_presupuestos_con_un_mes_mal_escrito_es_400(cliente, escenario):
+    # Sin validar, "octubre" llegaba al ORM como fecha y era un 500
+    hogar, roles, *_ = escenario
+    r = cliente(roles["lector"]).get(url(hogar, "presupuestos"), {"mes": "octubre"})
+    assert r.status_code == 400 and "mes" in r.json()["errors"]
+
+
 def test_saldo_de_cuentas_y_reordenar_categorias(cliente, escenario):
     hogar, roles, cuenta, comida, super_ = escenario
     MovimientoFactory(cuenta=cuenta, importe=Decimal("1000"))

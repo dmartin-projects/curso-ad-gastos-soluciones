@@ -318,8 +318,12 @@ class PresupuestoViewSet(DelHogarViewSet):
 
     def get_queryset(self):
         qs = super().get_queryset().select_related("categoria")
-        if not self.es_esquema() and (mes := self.request.query_params.get("mes")):
-            qs = qs.filter(mes=f"{mes}-01")
+        if not self.es_esquema():
+            # Validado, como en el dashboard: con el texto tal cual, ?mes=octubre llegaba al ORM y era un 500
+            consulta = MesQuerySerializer(data=self.request.query_params)
+            consulta.is_valid(raise_exception=True)
+            if mes := consulta.validated_data.get("mes"):
+                qs = qs.filter(mes=mes)
         return qs.con_gastado().order_by("categoria__orden")  # Subquery correlacionada (módulos 07 y 76)
 
     def perform_create(self, serializer):
