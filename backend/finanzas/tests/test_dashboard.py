@@ -75,6 +75,7 @@ def test_api_permisos_formato_y_validacion(datos, cliente):
     assert r.data["mes"] == "2026-10" and r.data["gastos"] == "37.50" and r.data["evolucion"][-1]["mes"] == "2026-10"
     assert cliente(roles["ajeno"]).get(url(hogar)).status_code == 404
     assert cliente(roles["lector"]).get(url(hogar), {"mes": "octubre"}).status_code == 400
+    assert cliente(roles["lector"]).get(url(hogar), {"mes": "0001-05"}).status_code == 400  # la evolución, al año 0
 
 
 @pytest.mark.parametrize("zona, esperado", [("Europe/Madrid", "2026-11"), ("America/New_York", "2026-10")])
