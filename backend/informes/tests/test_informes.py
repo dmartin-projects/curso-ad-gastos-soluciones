@@ -1,4 +1,4 @@
-from datetime import datetime
+from datetime import date, datetime
 from zoneinfo import ZoneInfo
 
 import pytest
@@ -6,7 +6,7 @@ from django.conf import settings
 from django.core import mail
 
 from config.celery import app
-from conftest import HogarFactory
+from conftest import CuentaFactory, HogarFactory, MovimientoFactory
 from informes import services
 from informes.models import InformeMensual
 from informes.tasks import generar_informes_mensuales
@@ -66,6 +66,36 @@ def test_la_tarea_de_beat_genera_el_mes_anterior_una_sola_vez(hogar_con_datos, t
     assert generar_informes_mensuales() == 1
     assert InformeMensual.objects.get().mes == OCT
     assert generar_informes_mensuales() == 0  # relanzarla no duplica nada
+
+
+def hogar_en(zona: str, mes: date) -> HogarFactory:
+    hogar = HogarFactory(zona_horaria=zona)
+    MovimientoFactory(cuenta=CuentaFactory(hogar=hogar), fecha=mes.replace(day=10))
+    return hogar
+
+
+A, M, L = "Pacific/Auckland", "Europe/Madrid", "America/Los_Angeles"
+
+
+@pytest.mark.parametrize(
+    "ahora_utc, esperados",
+    [
+        (datetime(2026, 10, 31, 17, 0), set()),  # Auckland: 1 nov 06:00 (UTC+13) → aún no
+        (datetime(2026, 10, 31, 18, 0), {A}),  # Auckland: 1 nov 07:00
+        (datetime(2026, 11, 1, 5, 0), {A}),  # Madrid: 06:00 → aún no; Auckland sigue en su día 1
+        (datetime(2026, 11, 1, 6, 0), {A, M}),  # Madrid: 07:00 (UTC+1 en noviembre)
+        (datetime(2026, 11, 1, 11, 0), {M}),  # Auckland: ya es día 2
+        (datetime(2026, 11, 1, 15, 0), {M, L}),  # Los Ángeles: 07:00 (UTC−8)
+    ],
+)
+def test_cada_zona_a_sus_7_del_dia_1(time_machine, ahora_utc, esperados):
+    # Con la hora de Madrid para todos, Los Ángeles recibiría su octubre antes de que acabara (allí, 31 a las 22:00)
+    for zona in (A, M, L):
+        hogar_en(zona, OCT)
+    time_machine.move_to(ahora_utc.replace(tzinfo=ZoneInfo("UTC")))
+    generar_informes_mensuales()
+    assert set(InformeMensual.objects.values_list("hogar__zona_horaria", flat=True)) == esperados
+    assert all(i.mes == OCT for i in InformeMensual.objects.all())
 
 
 def test_las_tareas_programadas_existen():

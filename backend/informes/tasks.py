@@ -22,7 +22,7 @@ from .models import InformeMensual
 logger = logging.getLogger(__name__)
 
 
-HORA_INFORMES = 7
+HORA_INFORMES = 7  # la hora DEL HOGAR a la que sale el informe del mes anterior
 
 
 def mes_a_informar(ahora_local) -> date | None:
@@ -34,7 +34,7 @@ def mes_a_informar(ahora_local) -> date | None:
 
 @shared_task(ignore_result=True)
 def generar_informes_mensuales() -> int:
-    """Coordinadora, CADA HORA (ejercicio 1): en cada zona horaria donde ya son las 7:00 del día 1, encola UNA
+    """Coordinadora, CADA HORA (Celery Beat): en cada zona horaria donde ya son las 7:00 del día 1, encola UNA
     tarea por hogar que aún no tenga su informe (módulo 26). Durante el resto del día 1 recoge los que una
     hora caída se dejara; el `exclude` hace que relanzarla no duplique nada."""
     ahora, total = timezone.now(), 0

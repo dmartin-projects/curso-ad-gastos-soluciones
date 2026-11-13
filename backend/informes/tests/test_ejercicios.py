@@ -18,37 +18,15 @@ pytestmark = pytest.mark.django_db
 T = InformeMensual.Tipo
 
 
-# ── 1. Zona horaria del hogar ──
+# ── 1. Las 48 horas: cada zona, una vez (también las de media hora) ──
 def hogar_en(zona: str, mes: date) -> HogarFactory:
     hogar = HogarFactory(zona_horaria=zona)
     MovimientoFactory(cuenta=CuentaFactory(hogar=hogar), fecha=mes.replace(day=10))
     return hogar
 
 
-A, M, L = "Pacific/Auckland", "Europe/Madrid", "America/Los_Angeles"
-
-
-@pytest.mark.parametrize(
-    "ahora_utc, esperados",
-    [
-        (datetime(2026, 10, 31, 17, 0), set()),  # Auckland: 1 nov 06:00 (UTC+13) → aún no
-        (datetime(2026, 10, 31, 18, 0), {A}),  # Auckland: 1 nov 07:00
-        (datetime(2026, 11, 1, 5, 0), {A}),  # Madrid: 06:00 → aún no; Auckland sigue en su día 1
-        (datetime(2026, 11, 1, 6, 0), {A, M}),  # Madrid: 07:00 (UTC+1 en noviembre)
-        (datetime(2026, 11, 1, 11, 0), {M}),  # Auckland: ya es día 2
-        (datetime(2026, 11, 1, 15, 0), {M, L}),  # Los Ángeles: 07:00 (UTC−8)
-    ],
-)
-def test_cada_zona_a_sus_7_del_dia_1(time_machine, ahora_utc, esperados):
-    for zona in (A, M, L):
-        hogar_en(zona, OCT)
-    time_machine.move_to(ahora_utc.replace(tzinfo=ZoneInfo("UTC")))
-    generar_informes_mensuales()
-    assert set(InformeMensual.objects.values_list("hogar__zona_horaria", flat=True)) == esperados
-    assert all(i.mes == OCT for i in InformeMensual.objects.all())
-
-
 def test_un_dia_entero_cubre_todas_las_zonas_una_vez(time_machine):
+    """El parametrizado de test_informes mira horas sueltas; este, dos días seguidos de ejecuciones horarias."""
     for z in ("Pacific/Auckland", "Europe/Madrid", "America/Los_Angeles", "Asia/Kolkata"):  # Kolkata: UTC+5:30
         hogar_en(z, OCT)
     hora = datetime(2026, 10, 31, 0, 0, tzinfo=ZoneInfo("UTC"))
