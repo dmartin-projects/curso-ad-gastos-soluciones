@@ -97,6 +97,23 @@ class CategoriaViewSet(DelHogarViewSet):
     serializer_class = CategoriaSerializer
     pagination_class = None
 
+    # La regla de los dos niveles se comprueba LEYENDO (validate: el padre es raíz, la que se cuelga no tiene hijas).
+    # Dos peticiones a la vez la cumplirían cada una con lo que leyó (A cuelga X de Y; B, Y de Z) y entre las dos
+    # dejarían tres niveles. Así, validar y guardar van en una transacción con el árbol del hogar bloqueado: la segunda
+    # espera al commit de la primera y valida con lo que ya hay (en orden de pk: sin deadlocks entre ellas).
+    def create(self, request, *args, **kwargs):
+        with transaction.atomic():
+            self._bloquear_arbol()
+            return super().create(request, *args, **kwargs)
+
+    def update(self, request, *args, **kwargs):  # también el PATCH (partial_update llama aquí)
+        with transaction.atomic():
+            self._bloquear_arbol()
+            return super().update(request, *args, **kwargs)
+
+    def _bloquear_arbol(self):
+        list(Categoria.objects.select_for_update().filter(hogar=self.hogar).order_by("pk").values_list("pk"))
+
     @extend_schema(request=ReordenarSerializer, responses={204: None})
     @action(detail=False, methods=["post"])
     def reordenar(self, request, *args, **kwargs):
