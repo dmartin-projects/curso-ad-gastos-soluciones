@@ -5,6 +5,7 @@ on:
   pull_request:
   push:
     branches: [main]
+  workflow_call: # release.yml la llama antes de construir nada
 
 concurrency:                                   # cancela ejecuciones viejas de la misma rama
   group: ci-${{ github.ref }}

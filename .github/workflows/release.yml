@@ -11,7 +11,11 @@ permissions:
   packages: write
 
 jobs:
+  ci: # la suite entera, sobre ESTE commit: una tag no publica ni despliega lo que no pasa los tests
+    uses: ./.github/workflows/ci.yml
+
   imagenes:
+    needs: ci
     strategy:
       matrix:
         include:
@@ -68,8 +72,11 @@ jobs:
           target: /opt/gastos
       - name: Desplegar
         uses: appleboy/ssh-action@v1
+        env:
+          VERSION: ${{ github.ref_name }} # como variable: dentro del texto del script, una tag v1$(…) se ejecutaría en el servidor
         with:
           host: ${{ secrets.SERVIDOR_HOST }}
           username: ${{ secrets.SERVIDOR_USUARIO }}
           key: ${{ secrets.SERVIDOR_SSH_KEY }}
-          script: cd /opt/gastos && VERSION=${{ github.ref_name }} ./infra/desplegar.sh
+          envs: VERSION
+          script: cd /opt/gastos && ./infra/desplegar.sh

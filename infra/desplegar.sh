@@ -3,6 +3,9 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."                         # /opt/gastos
 NUEVA="${VERSION:?Indica la versión: VERSION=v1.4.0 $0}"   # antes de leer .env, que también define VERSION
+# La versión viene del nombre de una tag (o del commit): solo con el formato esperado, que acaba en el .env,
+# en un sed y en el nombre de la imagen
+[[ $NUEVA =~ ^v?[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "❌ Versión no válida: '$NUEVA'"; exit 1; }
 set -a                                         # exporta lo que se lea de .env: DOMINIO, GHCR_OWNER…
 # shellcheck source=/dev/null
 . ./.env
