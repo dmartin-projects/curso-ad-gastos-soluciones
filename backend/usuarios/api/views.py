@@ -15,7 +15,7 @@ from usuarios.services import (
 )
 
 from .auth import VistaPublicaAuth, _poner_cookie_refresh
-from .serializers import RegistroSerializer, UsuarioSerializer
+from .serializers import EmailSerializer, EnlaceSerializer, RegistroSerializer, UsuarioSerializer
 
 
 def validar_password(password: str, usuario) -> None:
@@ -24,6 +24,13 @@ def validar_password(password: str, usuario) -> None:
         password_validation.validate_password(password, user=usuario)
     except DjangoValidationError as error:
         raise serializers.ValidationError({"password": list(error.messages)}) from error
+
+
+def datos(serializer_class, request) -> dict:
+    """El body, siempre por un serializer: tipos y longitudes comprobados (un 400), nunca request.data.get."""
+    s = serializer_class(data=request.data)
+    s.is_valid(raise_exception=True)
+    return s.validated_data
 
 
 class Registro(generics.GenericAPIView):
@@ -42,10 +49,11 @@ class Registro(generics.GenericAPIView):
 
 class CompletarRegistro(VistaPublicaAuth):  # base de la sección 4
     def post(self, request, **kwargs):
-        usuario = usuario_desde_enlace(request.data.get("uid", ""), request.data.get("token", ""))
+        enlace = datos(EnlaceSerializer, request)
+        usuario = usuario_desde_enlace(enlace["uid"], enlace["token"])
         if usuario is None or not registro_pendiente(usuario):  # solo completa registros pendientes
             raise EnlaceNoValido()  # formato de error del módulo 38: type "enlace_no_valido"
-        password = request.data.get("password", "")
+        password = enlace["password"]
         validar_password(password, usuario)  # una contraseña débil no gasta el enlace: aún no se ha guardado nada
         completar_registro(usuario, password)  # contraseña + activa, a la vez
         return Response(status=204)
@@ -94,17 +102,18 @@ class SolicitarRecuperacion(VistaPublicaAuth):  # base de la sección 4
     throttle_scope = "recuperar"
 
     def post(self, request, **kwargs):
-        solicitar_recuperacion(request.data.get("email", ""))
+        solicitar_recuperacion(datos(EmailSerializer, request)["email"])
         # 🔐 misma respuesta exista o no: no reveles qué emails están registrados
         return Response({"detail": "Si el email existe, te hemos enviado un enlace."})
 
 
 class ConfirmarRecuperacion(VistaPublicaAuth):  # base de la sección 4
     def post(self, request, **kwargs):
-        usuario = usuario_desde_enlace(request.data.get("uid", ""), request.data.get("token", ""))
+        enlace = datos(EnlaceSerializer, request)
+        usuario = usuario_desde_enlace(enlace["uid"], enlace["token"])
         if usuario is None or not usuario.is_active:  # un registro pendiente se completa en completar-registro/
             raise EnlaceNoValido()  # formato de error del módulo 38: type "enlace_no_valido"
-        password = request.data.get("password", "")
+        password = enlace["password"]
         validar_password(password, usuario)
         usuario.set_password(password)
         usuario.save(update_fields=["password"])  # cambia el hash → el enlace deja de valer

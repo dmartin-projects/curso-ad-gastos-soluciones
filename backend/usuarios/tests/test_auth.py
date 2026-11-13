@@ -259,3 +259,17 @@ def test_recuperar_la_contrasena_cierra_las_sesiones(django_capture_on_commit_ca
     assert APIClient().post(A + "recuperar-password/confirmar/", datos).status_code == 204
     # quien recupera la contraseña suele creer que alguien más la tiene: la sesión de antes, fuera
     assert c.post(A + "refresh/").status_code == 401
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize(
+    "ruta, cuerpo",
+    [
+        ("completar-registro/", {"uid": [1], "token": "x", "password": "una-clave-muy-larga-77"}),
+        ("recuperar-password/confirmar/", {"uid": "MQ", "token": 5, "password": ["x"]}),
+        ("recuperar-password/", {"email": ["ana@example.com"]}),
+    ],
+)
+def test_un_body_con_tipos_que_no_son_texto_es_400_y_no_500(ruta, cuerpo):
+    # Con request.data.get, una lista o un número llegaban a los servicios y reventaban: un 500 en un endpoint público
+    assert APIClient().post(A + ruta, cuerpo, format="json").status_code == 400
