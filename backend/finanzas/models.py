@@ -111,7 +111,7 @@ class Movimiento(ModeloConFechas):
         ordering = ["-fecha", "-id"]
         indexes = [
             models.Index(fields=["hogar", "-fecha", "-id"], name="mov_hogar_fecha"),  # listado + cursor
-            models.Index(fields=["hogar", "categoria", "fecha"], name="mov_hogar_cat_fecha"),  # dashboard
+            models.Index(fields=["hogar", "categoria", "fecha"], name="mov_hogar_cat_fecha"),  # sin categoría (77)
             models.Index(fields=["hogar"], condition=Q(revisado=False), name="mov_pendientes_revision"),
             GinIndex(fields=["etiquetas"], name="mov_etiquetas"),
         ]
