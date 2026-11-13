@@ -100,3 +100,11 @@ def test_la_regla_del_ultimo_admin_bloquea_las_filas(hogar_con_roles, operacion)
             services.quitar_miembro(membresia=otro_admin)
     bloqueo = [q["sql"] for q in consultas if "FOR UPDATE" in q["sql"]]
     assert bloqueo and '"rol" = ' in bloqueo[0]
+
+
+def test_num_miembros_cuenta_a_todos(cliente, hogar_con_roles):
+    """Con filter(membresias__usuario=…) antes del Count, solo contaba la membresía de quien pregunta."""
+    hogar, roles = hogar_con_roles  # admin, miembro y lector
+    for rol in ("admin", "lector"):
+        (mio,) = cliente(roles[rol]).get(URL).json()["results"]
+        assert mio["id"] == hogar.pk and mio["num_miembros"] == 3

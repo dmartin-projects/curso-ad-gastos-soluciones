@@ -22,9 +22,12 @@ class HogarViewSet(viewsets.ModelViewSet):
         if getattr(self, "swagger_fake_view", False):
             return Hogar.objects.none()
         mi_rol = Membresia.objects.filter(hogar=OuterRef("pk"), usuario=self.request.user).values("rol")[:1]
+        # "Mis hogares" con pk__in y no con filter(membresias__usuario=…): filtrar por la relación
+        # que luego se cuenta deja en el JOIN solo MI membresía, y num_miembros saldría siempre 1
+        mios = Membresia.objects.filter(usuario=self.request.user).values("hogar_id")
         return (
-            Hogar.objects.filter(membresias__usuario=self.request.user)
-            .annotate(mi_rol=Subquery(mi_rol), num_miembros=Count("membresias", distinct=True))
+            Hogar.objects.filter(pk__in=mios)
+            .annotate(mi_rol=Subquery(mi_rol), num_miembros=Count("membresias"))
             .order_by("nombre")
         )
 
