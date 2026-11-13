@@ -12,10 +12,6 @@ RUN --mount=type=cache,target=/root/.cache/uv \
     --mount=type=bind,source=pyproject.toml,target=pyproject.toml \
     uv sync --locked --no-install-project --no-dev
 
-COPY . .
-RUN --mount=type=cache,target=/root/.cache/uv \
-    uv sync --locked --no-dev
-
 ############ Etapa 2: imagen final ############
 FROM python:3.13-slim AS runtime
 
@@ -27,13 +23,18 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 
 RUN groupadd --system app && useradd --system --gid app --home /app app
 WORKDIR /app
-COPY --from=builder --chown=app:app /app /app
 
 ENV PATH="/app/.venv/bin:$PATH" \
     PYTHONUNBUFFERED=1 \
     PYTHONDONTWRITEBYTECODE=1 \
     XDG_CACHE_HOME=/tmp/.cache \
     DJANGO_SETTINGS_MODULE=config.settings.prod
+
+# Por capas, de lo que menos cambia a lo que más: primero las dependencias, al final el código. Una versión nueva
+# solo construye y sube la capa del código (unos MB): la de las dependencias (cientos) ya está en el registro y en la
+# VM. (El proyecto no es un paquete, no hay [build-system]: no hace falta un segundo uv sync con el código.)
+COPY --from=builder --chown=app:app /app/.venv /app/.venv
+COPY --chown=app:app . /app
 
 # Estáticos en el build (los de DRF y drf-spectacular; los sirve WhiteNoise). Sin traducciones que compilar:
 # si añades locale/, añade aquí compilemessages (y gettext arriba).
