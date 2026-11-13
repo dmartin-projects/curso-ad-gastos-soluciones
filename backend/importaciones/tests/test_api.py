@@ -50,8 +50,10 @@ def test_flujo_completo_vista_previa_conciliacion_e_importacion(escenario, subir
     assert r.status_code == 202
     imp.refresh_from_db()
     assert (imp.estado, imp.procesadas, imp.creados, imp.conciliados) == (E.COMPLETADA, 5, 4, 1)
+    version = a_mano.version
     a_mano.refresh_from_db()
     assert a_mano.huella  # el gasto manual queda vinculado a la fila del banco: no se duplica
+    assert a_mano.version == version + 1  # y un If-Match de antes de conciliar ya no vale
     recibo = Movimiento.objects.get(concepto="RECIBO IBERDROLA CLIENTES")
     assert recibo.comercio == iberdrola and recibo.categoria == luz  # categoría aprendida del hogar
     assert Movimiento.objects.filter(concepto="CAFETERÍA LA PLAZA").count() == 2  # dos cafés legítimos

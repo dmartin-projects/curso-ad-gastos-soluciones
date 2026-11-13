@@ -160,6 +160,13 @@ def importar_lote(importacion_id: int, ids: list[int]) -> dict:
         .filter(importacion_id=importacion_id, pk__in=ids, movimiento__isnull=True)
         .exclude(accion=A.DUPLICADA)
     )
+    # Los gastos a conciliar, bloqueados y releídos (en orden de pk): otro extracto solapado que se importe a la vez
+    # podría conciliar el mismo gasto con OTRA fila (huellas distintas: la UniqueConstraint no lo para) y ganaría la
+    # última. select_related los leyó sin bloquear: su huella puede ser vieja
+    a_conciliar = [f.coincide_con_id for f in filas if f.accion == A.CONCILIAR and f.coincide_con_id]
+    huella_de = dict(
+        Movimiento.objects.select_for_update().filter(pk__in=a_conciliar).order_by("pk").values_list("pk", "huella")
+    )
     # otra importación (un extracto solapado) puede haber creado alguna desde el análisis
     ya = set(
         Movimiento.objects.filter(cuenta_id=imp.cuenta_id, huella__in=[f.huella for f in filas]).values_list(
@@ -171,8 +178,8 @@ def importar_lote(importacion_id: int, ids: list[int]) -> dict:
         if fila.huella in ya:
             fila.accion = A.DUPLICADA
             duplicadas += 1
-        elif fila.accion == A.CONCILIAR and fila.coincide_con and not fila.coincide_con.huella:
-            fila.coincide_con.huella = fila.huella  # el gasto manual "absorbe" la fila del banco
+        elif fila.accion == A.CONCILIAR and fila.coincide_con and not huella_de.get(fila.coincide_con_id):
+            fila.coincide_con.huella = huella_de[fila.coincide_con_id] = fila.huella  # el gasto manual la "absorbe"
             fila.movimiento = fila.coincide_con
             conciliadas.append(fila)
         else:
@@ -206,6 +213,8 @@ def importar_lote(importacion_id: int, ids: list[int]) -> dict:
     for fila, mov in zip(nuevas, movimientos, strict=True):
         fila.movimiento = mov
     Movimiento.objects.bulk_update([f.coincide_con for f in conciliadas], ["huella"])
+    # y su versión (módulo 39): quien lo editaba con un If-Match de antes de conciliar recibe un 412
+    Movimiento.objects.filter(pk__in=[f.coincide_con_id for f in conciliadas]).update(version=F("version") + 1)
     FilaImportacion.objects.bulk_update(filas, ["accion", "movimiento"])
     Importacion.objects.filter(pk=importacion_id).update(
         procesadas=F("procesadas") + len(ids),
