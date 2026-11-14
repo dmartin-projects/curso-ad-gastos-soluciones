@@ -222,6 +222,10 @@ REST_FRAMEWORK = {
         "login": "5/min",
         "registro": "5/hour",
         "recuperar": "3/hour",
+        # Lo que se hace con un enlace del correo (completar el registro, la contraseña nueva) y el refresh. El token
+        # del enlace no se adivina, pero sin límite cada intento cuesta un hash de contraseña
+        "enlace": "10/hour",
+        "refresh": "60/min",
         "errores_cliente": "30/min",  # los informes de Angular (módulo 51)
         "subidas": "60/hour",
         "informes": "10/hour",  # generar un informe bajo demanda (módulo 78)

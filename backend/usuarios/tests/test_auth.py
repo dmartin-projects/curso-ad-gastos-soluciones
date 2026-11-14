@@ -308,3 +308,15 @@ def test_recuperar_la_contrasena_cierra_las_sesiones(django_capture_on_commit_ca
 def test_un_body_con_tipos_que_no_son_texto_es_400_y_no_500(ruta, cuerpo):
     # Con request.data.get, una lista o un número llegaban a los servicios y reventaban: un 500 en un endpoint público
     assert APIClient().post(A + ruta, cuerpo, format="json").status_code == 400
+
+
+@pytest.mark.parametrize("ruta", ["/api/v1/auth/recuperar-password/confirmar/", "/api/v1/auth/completar-registro/"])
+def test_los_enlaces_del_correo_tienen_limite_por_ip(api, ruta):
+    # El token no se adivina, pero sin límite cada intento cuesta un hash de contraseña (y llena el log)
+    from django.core.cache import cache
+
+    cache.clear()
+    codigos = [
+        api.post(ruta, {"uid": "x", "token": "y", "password": "otra-clave-larga"}).status_code for _ in range(11)
+    ]
+    assert codigos[:10] == [400] * 10 and codigos[10] == 429

@@ -49,6 +49,8 @@ class Registro(generics.GenericAPIView):
 
 
 class CompletarRegistro(VistaPublicaAuth):  # base de la sección 4
+    throttle_scope = "enlace"  # también las puertas públicas tienen límite
+
     def post(self, request, **kwargs):
         enlace = datos(EnlaceSerializer, request)
         usuario = usuario_desde_enlace(enlace["uid"], enlace["token"])
@@ -110,6 +112,8 @@ class SolicitarRecuperacion(VistaPublicaAuth):  # base de la sección 4
 
 
 class ConfirmarRecuperacion(VistaPublicaAuth):  # base de la sección 4
+    throttle_scope = "enlace"  # también las puertas públicas tienen límite
+
     def post(self, request, **kwargs):
         enlace = datos(EnlaceSerializer, request)
         usuario = usuario_desde_enlace(enlace["uid"], enlace["token"])

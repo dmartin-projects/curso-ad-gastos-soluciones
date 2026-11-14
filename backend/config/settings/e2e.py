@@ -29,4 +29,7 @@ IA_BASE_URL = f"http://localhost:{env('E2E_PUERTO', default='8000')}/e2e/ia/"
 IA_API_KEY = "e2e"
 
 # Los tests entran muchas veces por minuto: el límite real de "login" (5/min, módulo 35) los haría fallar
-REST_FRAMEWORK["DEFAULT_THROTTLE_RATES"] = {**REST_FRAMEWORK["DEFAULT_THROTTLE_RATES"], "login": "1000/min"}
+REST_FRAMEWORK["DEFAULT_THROTTLE_RATES"] = {
+    **REST_FRAMEWORK["DEFAULT_THROTTLE_RATES"],
+    **{alcance: "1000/min" for alcance in ("login", "enlace", "refresh")},
+}

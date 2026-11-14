@@ -71,6 +71,8 @@ class Login(VistaPublicaAuth):
 
 
 class Refresh(VistaPublicaAuth):
+    throttle_scope = "refresh"  # también las puertas públicas tienen límite
+
     def post(self, request, **kwargs):
         refresh = request.COOKIES.get(settings.JWT_REFRESH_COOKIE["key"])
         if not refresh:
