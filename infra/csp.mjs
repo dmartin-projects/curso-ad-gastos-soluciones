@@ -16,7 +16,9 @@ const politica = [
   "default-src 'self'",
   `script-src ${scriptSrc}`, // 'strict-dynamic' + hashes: lo que cargue el cargador hereda la confianza
   "worker-src 'self'", // el service worker no se rige por 'strict-dynamic'
-  "img-src 'self' data: blob: https:", // https: para las URLs firmadas de R2 (fotos de tickets)
+  // Solo el origen del S3 (las URLs firmadas de los tickets), y no "https:": cualquier servidor HTTPS es el canal
+  // típico para sacar datos si alguna vez se cuela HTML. Caddy lo rellena en cada petición desde el .env
+  "img-src 'self' data: blob: {env.S3_PUBLIC_ORIGIN}",
   "style-src 'self' 'unsafe-inline'", // Angular Material y el CSS crítico usan estilos en línea
   "font-src 'self'",
   "connect-src 'self'", // incluye wss:// del mismo dominio
