@@ -52,7 +52,7 @@ export class Sincronizacion {
         this.queryClient.invalidateQueries({ queryKey: ['hogar', hogar, r] }),
       );
     switch (evento) {
-      case 'movimientos_cambiados': // también cuando cambia una categoría (finanzas/signals.py)
+      case 'movimientos_cambiados': // también al borrar una categoría con movimientos (finanzas/signals.py)
         invalidar('movimientos', 'dashboard', 'presupuestos', 'categorias');
         break;
       case 'tickets_cambiados':

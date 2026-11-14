@@ -31,7 +31,7 @@ describe('Sincronizacion', () => {
       ['hogar', 3, 'movimientos'],
       ['hogar', 3, 'dashboard'],
       ['hogar', 3, 'presupuestos'],
-      ['hogar', 3, 'categorias'], // la que crea otro miembro, sin esperar los 5 min de staleTime
+      ['hogar', 3, 'categorias'], // la borrada desaparece del selector sin esperar los 5 min de staleTime
     ]);
   });
 
