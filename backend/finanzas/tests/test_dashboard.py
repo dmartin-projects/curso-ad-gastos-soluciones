@@ -126,3 +126,31 @@ def test_borrar_un_presupuesto_invalida(datos, cliente, django_capture_on_commit
     with django_capture_on_commit_callbacks(execute=True):
         assert c.delete(f"/api/v1/hogares/{hogar.pk}/presupuestos/{presupuesto.pk}/").status_code == 204
     assert c.get(url(hogar), {"mes": "2026-10"}).data["presupuestos"] == []
+
+
+def test_renombrar_un_comercio_invalida(datos, cliente, django_capture_on_commit_callbacks):
+    """top_comercios lleva el nombre: corregirlo (en el admin) no toca ningún movimiento, pero cambia el dashboard."""
+    hogar, roles, _, _ = datos
+    c = cliente(roles["miembro"])
+    c.get(url(hogar), {"mes": "2026-10"})
+    with django_capture_on_commit_callbacks(execute=True):
+        mercadona = Comercio.objects.get(hogar=hogar, nombre="Mercadona")
+        mercadona.nombre = "Mercadona Centro"
+        mercadona.save()
+    assert c.get(url(hogar), {"mes": "2026-10"}).data["top_comercios"][0]["nombre"] == "Mercadona Centro"
+
+
+def test_el_etag_es_el_de_los_datos_y_cambia_con_el_formato(datos, cliente, monkeypatch):
+    """La versión se lee una vez por petición (el ETag y los datos son de la misma), y FORMATO entra en el ETag:
+    tras un despliegue que cambia la forma, el navegador no recibe un 304 con el cuerpo viejo."""
+    hogar, roles, _, _ = datos
+    c = cliente(roles["miembro"])
+    lecturas = []
+    original = dashboard.version
+    monkeypatch.setattr(dashboard, "version", lambda hogar_id: lecturas.append(hogar_id) or original(hogar_id))
+    etag = c.get(url(hogar), {"mes": "2026-10"}).headers["ETag"]
+    assert lecturas == [hogar.pk]
+
+    monkeypatch.setattr(dashboard, "FORMATO", dashboard.FORMATO + 1)  # el despliegue que cambia la forma
+    r = c.get(url(hogar), {"mes": "2026-10"}, HTTP_IF_NONE_MATCH=etag)
+    assert r.status_code == 200 and r.headers["ETag"] != etag

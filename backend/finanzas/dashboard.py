@@ -18,6 +18,9 @@ from .querysets import rango_mes
 logger = logging.getLogger(__name__)
 CERO = Decimal("0")
 DURACION_CACHE = 60 * 60  # 1 h: de todos modos se invalida en cuanto cambia algo
+# Sube a mano si cambia la FORMA de la respuesta (un campo nuevo, otro nombre): la clave y el ETag cambian con el
+# despliegue, y ni la caché ni el navegador (con su 304) siguen sirviendo la forma vieja durante una hora.
+FORMATO = 2  # 2: los ejercicios 1 y 2 añaden comparativa y ranking
 
 
 def hoy(hogar) -> date:
@@ -258,10 +261,15 @@ def _calcular_midiendo(hogar, mes: date) -> dict:
 
 
 def clave(hogar_id: int, v: int, mes: date) -> str:
-    return f"dashboard:{hogar_id}:v{v}:{mes:%Y-%m}"
+    return f"dashboard:f{FORMATO}:{hogar_id}:v{v}:{mes:%Y-%m}"
 
 
-def obtener(hogar, mes: date) -> tuple[dict, int]:
-    v = version(hogar.pk)
+def etag(hogar_id: int, v: int, mes: date) -> str:
+    return f'"dashboard-f{FORMATO}-{hogar_id}-v{v}-{mes:%Y-%m}"'
+
+
+def obtener(hogar, mes: date, v: int | None = None) -> tuple[dict, int]:
+    """`v`: la versión que ya leyó quien llama (la view, para su ETag); si no, se lee aquí."""
+    v = version(hogar.pk) if v is None else v
     datos = cache.get_or_set(clave(hogar.pk, v, mes), lambda: _calcular_midiendo(hogar, mes), DURACION_CACHE)
     return datos, v

@@ -387,11 +387,13 @@ class DashboardView(HogarDesdeUrlMixin, APIView):
         consulta.is_valid(raise_exception=True)
         mes = consulta.validated_data.get("mes") or dashboard.mes_actual(self.hogar)
 
-        # ETag barato: no hace falta calcular nada para saber si el cliente ya lo tiene (módulo 23)
-        etag = f'"dashboard-{self.hogar.pk}-v{dashboard.version(self.hogar.pk)}-{mes:%Y-%m}"'
+        # ETag barato: no hace falta calcular nada para saber si el cliente ya lo tiene (módulo 23). La versión se
+        # lee UNA vez y se pasa a obtener(): si se invalida entre medias, el ETag sigue siendo el de los datos
+        v = dashboard.version(self.hogar.pk)
+        etag = dashboard.etag(self.hogar.pk, v, mes)
         cabeceras = {"ETag": etag, "Cache-Control": "private, no-cache"}  # el navegador guarda, pero pregunta
         if etag in request.headers.get("If-None-Match", ""):
             return Response(status=status.HTTP_304_NOT_MODIFIED, headers=cabeceras)
 
-        datos, _ = dashboard.obtener(self.hogar, mes)
+        datos, _ = dashboard.obtener(self.hogar, mes, v)
         return Response(DashboardSerializer(datos).data, headers=cabeceras)

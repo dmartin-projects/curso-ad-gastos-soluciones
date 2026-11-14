@@ -6,7 +6,7 @@ from core.agrupar import agrupar
 from hogares.signals import hogar_creado
 
 from . import dashboard
-from .models import Categoria, Movimiento, Presupuesto
+from .models import Categoria, Comercio, Movimiento, Presupuesto
 from .services.categorias import crear_categorias_por_defecto
 
 # Cambios en bloque que NO emiten post_save (bulk_create, update, delete de QuerySet).
@@ -78,7 +78,9 @@ def calentar(hogar_id: int) -> None:
 
 
 @receiver([post_save, post_delete], sender=Categoria, dispatch_uid="finanzas_categoria_cambiada")
+@receiver([post_save, post_delete], sender=Comercio, dispatch_uid="finanzas_comercio_cambiado")
 def al_cambiar_categoria(sender, instance, **kwargs):
-    # nombre, color o jerarquía cambian el dashboard aunque no cambie ningún movimiento
+    # nombre, color o jerarquía cambian el dashboard aunque no cambie ningún movimiento; y el nombre de un comercio
+    # (top_comercios), cuando se corrige en el admin
     hogar_id = instance.hogar_id
     transaction.on_commit(lambda: (dashboard.invalidar(hogar_id), calentar(hogar_id)))
