@@ -19,6 +19,10 @@ movimientos_cambiados = Signal()
 # Exportación a Excel terminada. Argumentos: hogar, usuario_id, archivo (identificador para descargarla).
 exportacion_lista = Signal()
 
+# Una categoría creada, cambiada o borrada. Argumentos: hogar_id. El WebSocket avisa a los demás miembros para que su
+# selector no siga con la lista de antes hasta el staleTime (5 min). Como movimientos_cambiados: send_robust, en on_commit
+categorias_cambiadas = Signal()
+
 
 @receiver(hogar_creado, dispatch_uid="finanzas_categorias_por_defecto")
 def al_crear_hogar(sender, hogar, **kwargs):
@@ -45,6 +49,12 @@ def al_cambiar_presupuesto(sender, instance, **kwargs):
 @receiver(pre_delete, sender=Categoria, dispatch_uid="finanzas_categoria_va_a_borrarse")
 def antes_de_borrar_categoria(sender, instance, **kwargs):
     instance._meses_afectados = set(instance.movimientos.dates("fecha", "month"))
+
+
+@receiver([post_save, post_delete], sender=Categoria, dispatch_uid="finanzas_avisar_categorias_cambiadas")
+def avisar_categorias_cambiadas(sender, instance, **kwargs):
+    hogar_id = instance.hogar_id
+    transaction.on_commit(lambda: categorias_cambiadas.send_robust(sender=Categoria, hogar_id=hogar_id))
 
 
 @receiver(post_delete, sender=Categoria, dispatch_uid="finanzas_categoria_borrada")

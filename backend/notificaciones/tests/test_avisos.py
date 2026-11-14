@@ -224,3 +224,25 @@ def test_la_notificacion_de_una_importacion_fallida_es_un_texto_fijo_y_el_motivo
     assert n.titulo == "Error al importar octubre.csv"
     assert n.mensaje.startswith("No se pudo completar la importación") and "columnas" not in n.mensaje
     assert n.datos["error"] == imp.error
+
+
+@pytest.mark.parametrize("accion", ["crear", "renombrar", "borrar"])
+def test_un_cambio_de_categorias_avisa_al_hogar_por_el_websocket(
+    escenario, cliente, django_capture_on_commit_callbacks, monkeypatch, accion
+):
+    # Para que la pantalla de otro miembro tenga la categoría nueva sin esperar al staleTime
+    from notificaciones import receivers
+
+    emitidos = []
+    monkeypatch.setattr(receivers, "agrupar", lambda clave, segundos, tarea, *args: emitidos.append(args))
+    hogar, roles, _, super_ = escenario
+    url = f"/api/v1/hogares/{hogar.pk}/categorias/"
+    with django_capture_on_commit_callbacks(execute=True):
+        if accion == "crear":
+            r = cliente(roles["miembro"]).post(url, {"nombre": "Ocio"})
+        elif accion == "renombrar":
+            r = cliente(roles["miembro"]).patch(f"{url}{super_.pk}/", {"nombre": "Supermercado"})
+        else:
+            r = cliente(roles["admin"]).delete(f"{url}{super_.pk}/")
+    assert r.status_code in (200, 201, 204), getattr(r, "data", None)
+    assert (hogar.pk, "categorias_cambiadas") in emitidos

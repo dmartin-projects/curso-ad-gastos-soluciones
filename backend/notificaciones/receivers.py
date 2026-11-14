@@ -11,7 +11,7 @@ from django.utils.translation import gettext_lazy as _
 
 from core.agrupar import agrupar
 from finanzas.services.presupuestos import presupuesto_casi_agotado, presupuesto_superado
-from finanzas.signals import exportacion_lista, movimientos_cambiados
+from finanzas.signals import categorias_cambiadas, exportacion_lista, movimientos_cambiados
 from hogares.models import Membresia
 from importaciones.models import Importacion
 from importaciones.signals import importacion_analizada, importacion_progreso, importacion_terminada
@@ -173,6 +173,14 @@ def al_cambiar_movimientos(sender, hogar_id, meses, **kwargs):
     from .tasks import emitir_evento_hogar
 
     agrupar(f"ws-movimientos:{hogar_id}", 2, emitir_evento_hogar, hogar_id, "movimientos_cambiados")
+
+
+@receiver(categorias_cambiadas, dispatch_uid="notif_categorias_cambiadas")
+def al_cambiar_categorias(sender, hogar_id, **kwargs):
+    from .tasks import emitir_evento_hogar
+
+    # Una categoría nueva de otro miembro: sin esto, el selector no la tendría hasta el staleTime
+    agrupar(f"ws-categorias:{hogar_id}", 2, emitir_evento_hogar, hogar_id, "categorias_cambiadas")
 
 
 # ── Membresías: los grupos del socket dependen de ellas ──

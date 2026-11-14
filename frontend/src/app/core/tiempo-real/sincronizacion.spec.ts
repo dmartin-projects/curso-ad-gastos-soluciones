@@ -24,14 +24,25 @@ describe('Sincronizacion', () => {
     TestBed.inject(Sincronizacion).iniciar(TestBed.inject(DestroyRef));
   });
 
-  it('un evento de movimientos invalida movimientos, dashboard, presupuestos y categorías de ESE hogar', () => {
+  it('un evento de movimientos invalida movimientos, dashboard y presupuestos de ESE hogar', () => {
     const invalidar = vi.spyOn(queryClient, 'invalidateQueries');
     mensajes.next({ tipo: 'evento', evento: 'movimientos_cambiados', hogar: 3, datos: {} });
     expect(invalidar.mock.calls.map(([f]) => f?.queryKey)).toEqual([
       ['hogar', 3, 'movimientos'],
       ['hogar', 3, 'dashboard'],
       ['hogar', 3, 'presupuestos'],
-      ['hogar', 3, 'categorias'], // la borrada desaparece del selector sin esperar los 5 min de staleTime
+    ]);
+  });
+
+  it('un evento de categorías invalida las categorías y lo que enseña sus nombres', () => {
+    // La que crea otro miembro aparece en el selector sin esperar los 5 min de staleTime
+    const invalidar = vi.spyOn(queryClient, 'invalidateQueries');
+    mensajes.next({ tipo: 'evento', evento: 'categorias_cambiadas', hogar: 3, datos: {} });
+    expect(invalidar.mock.calls.map(([f]) => f?.queryKey)).toEqual([
+      ['hogar', 3, 'categorias'],
+      ['hogar', 3, 'movimientos'],
+      ['hogar', 3, 'dashboard'],
+      ['hogar', 3, 'presupuestos'],
     ]);
   });
 
