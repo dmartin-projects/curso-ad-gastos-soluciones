@@ -24,14 +24,32 @@ describe('Sincronizacion', () => {
     TestBed.inject(Sincronizacion).iniciar(TestBed.inject(DestroyRef));
   });
 
-  it('un evento de movimientos invalida movimientos, dashboard y presupuestos de ESE hogar', () => {
+  it('un evento de movimientos invalida movimientos, dashboard, presupuestos y categorías de ESE hogar', () => {
     const invalidar = vi.spyOn(queryClient, 'invalidateQueries');
     mensajes.next({ tipo: 'evento', evento: 'movimientos_cambiados', hogar: 3, datos: {} });
     expect(invalidar.mock.calls.map(([f]) => f?.queryKey)).toEqual([
       ['hogar', 3, 'movimientos'],
       ['hogar', 3, 'dashboard'],
       ['hogar', 3, 'presupuestos'],
+      ['hogar', 3, 'categorias'], // la que crea otro miembro, sin esperar los 5 min de staleTime
     ]);
+  });
+
+  it('una notificación refresca también la página de notificaciones', () => {
+    const invalidar = vi.spyOn(queryClient, 'invalidateQueries');
+    mensajes.next({
+      tipo: 'notificacion',
+      datos: {
+        id: 1,
+        tipo: 'informe_listo',
+        titulo: 'Listo',
+        mensaje: '',
+        enlace: '',
+        hogar: 3,
+        creado: '',
+      },
+    } as MensajeWs);
+    expect(invalidar.mock.calls.map(([f]) => f?.queryKey)).toContainEqual(['notificaciones']);
   });
 
   it('un informe generado refresca la lista de informes de ese hogar', () => {

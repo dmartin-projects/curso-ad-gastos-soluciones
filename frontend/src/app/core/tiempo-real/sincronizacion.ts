@@ -34,6 +34,7 @@ export class Sincronizacion {
           break;
         case 'notificacion':
           this.notificaciones.recibir(m.datos);
+          this.queryClient.invalidateQueries({ queryKey: ['notificaciones'] }); // la página, si está abierta
           this.avisos
             .conAccion(m.datos.titulo, m.datos.enlace ? 'Ver' : undefined)
             .subscribe(() => this.router.navigateByUrl(m.datos.enlace));
@@ -51,8 +52,8 @@ export class Sincronizacion {
         this.queryClient.invalidateQueries({ queryKey: ['hogar', hogar, r] }),
       );
     switch (evento) {
-      case 'movimientos_cambiados':
-        invalidar('movimientos', 'dashboard', 'presupuestos');
+      case 'movimientos_cambiados': // también cuando cambia una categoría (finanzas/signals.py)
+        invalidar('movimientos', 'dashboard', 'presupuestos', 'categorias');
         break;
       case 'tickets_cambiados':
         invalidar('tickets');

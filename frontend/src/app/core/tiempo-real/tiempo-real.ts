@@ -4,10 +4,10 @@ import { toObservable } from '@angular/core/rxjs-interop';
 import {
   defer,
   EMPTY,
+  filter,
   finalize,
   ignoreElements,
   interval,
-  map,
   merge,
   Observable,
   repeat,
@@ -25,12 +25,21 @@ import { AuthStore } from '../auth/auth-store';
 import { APP_CONFIG } from '../config';
 import { EstadoConexion, MensajeWs } from './interfaces/tiempo-real.models';
 
+/**
+ * La espera antes de reconectar tras un cierre LIMPIO (4000, 4401): 1 s, 2 s, 4 s… hasta 30 s. La cuenta vuelve
+ * a cero con cada "conectado". Sin ella, un servidor que cierra siempre con 4401 (la caché de tickets caída)
+ * recibiría de cada pestaña un ticket y un socket por segundo, sin fin.
+ */
+export const esperaTrasCierre = (cierresSeguidos: number) =>
+  Math.min(30_000, 1_000 * 2 ** cierresSeguidos);
+
 const urlBase = () => `${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws`;
 
 /**
  * Una única conexión WebSocket para toda la app, solo mientras hay sesión:
  * - se autentica con un ticket de un solo uso (el JWT nunca va en la URL, módulo 76);
- * - si el servidor la cierra limpiamente (4000: cambiaron mis hogares; 4401: ticket caducado) reconecta con otro ticket;
+ * - si el servidor la cierra limpiamente (4000: cambiaron mis hogares; 4401: ticket caducado) reconecta con otro
+ *   ticket, con espera creciente si vuelve a pasar sin llegar a conectar (`esperaTrasCierre`);
  * - si se cae, reintenta con espera creciente (1 s, 2 s, 4 s… hasta 30 s);
  * - manda un "ping" cada 25 s para que ningún proxy la cierre por inactividad.
  */
@@ -42,6 +51,7 @@ export class TiempoReal {
 
   private readonly _estado = signal<EstadoConexion>('desconectado');
   readonly estado = this._estado.asReadonly();
+  private cierresSeguidos = 0;
 
   private readonly conexion$: Observable<MensajeWs> = defer(() => {
     this._estado.set('conectando');
@@ -68,7 +78,10 @@ export class TiempoReal {
       );
       return merge(socket, latido) as Observable<MensajeWs>;
     }),
-    repeat({ delay: () => timer(1_000) }),
+    tap((m) => {
+      if (m.tipo === 'conectado') this.cierresSeguidos = 0; // el servidor la aceptó: la siguiente, en 1 s
+    }),
+    repeat({ delay: () => timer(esperaTrasCierre(this.cierresSeguidos++)) }),
     retry({
       delay: (_e, intento) => timer(Math.min(30_000, 1_000 * 2 ** (intento - 1))),
       resetOnSuccess: true,
@@ -85,8 +98,10 @@ export class TiempoReal {
   /** Atajo: solo los eventos de un tipo. */
   eventos(nombre: string) {
     return this.mensajes$.pipe(
-      map((m) => (m.tipo === 'evento' && m.evento === nombre ? m : null)),
-      switchMap((m) => (m ? [m] : [])),
+      filter(
+        (m): m is Extract<MensajeWs, { tipo: 'evento' }> =>
+          m.tipo === 'evento' && m.evento === nombre,
+      ),
     );
   }
 }
