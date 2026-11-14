@@ -14,7 +14,7 @@
       </span>
       <mat-slide-toggle
         [checked]="t.enabled"
-        (change)="cambiar.mutate({ id: t.id, activa: $event.checked })"
+        (change)="cambiar.mutate({ id: t.id, activa: $event.checked, interruptor: $event.source })"
         >Activa</mat-slide-toggle
       >
     </li>

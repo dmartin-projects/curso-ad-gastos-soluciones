@@ -1,7 +1,7 @@
 import { DatePipe } from '@angular/common';
 import { Component, inject, signal } from '@angular/core';
 import { MatPaginatorModule, PageEvent } from '@angular/material/paginator';
-import { MatSlideToggleModule } from '@angular/material/slide-toggle';
+import { MatSlideToggle, MatSlideToggleModule } from '@angular/material/slide-toggle';
 import {
   injectMutation,
   injectQuery,
@@ -35,10 +35,19 @@ export default class UsuariosSoporte {
   }));
 
   protected readonly activar = injectMutation(() => ({
-    mutationFn: ({ usuario, activo }: { usuario: UsuarioSoporte; activo: boolean }) =>
-      lastValueFrom(this.api.activar(usuario.id, activo)),
+    mutationFn: ({
+      usuario,
+      activo,
+    }: {
+      usuario: UsuarioSoporte;
+      activo: boolean;
+      interruptor: MatSlideToggle;
+    }) => lastValueFrom(this.api.activar(usuario.id, activo)),
     onSuccess: (u) => this.avisos.exito(`${u.email} ${u.is_active ? 'activado' : 'desactivado'}`),
-    onError: (e) => {
+    onError: (e, { activo, interruptor }) => {
+      // El interruptor ya cambió al pulsarlo. La lista que vuelve a pedir onSettled trae lo mismo que había (y
+      // TanStack Query conserva la referencia): [checked] no cambia y Angular no lo reescribiría. Se devuelve aquí.
+      interruptor.checked = !activo;
       if (e instanceof ErrorApi && e.tipo === 'validacion')
         this.avisos.error(Object.values(e.errores)[0]?.[0] ?? e.titulo);
     },
