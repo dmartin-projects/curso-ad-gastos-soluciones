@@ -190,3 +190,17 @@ def test_si_falla_la_auditoria_no_se_guarda_el_cambio(superusuario, monkeypatch)
 def test_me_dice_si_es_personal(soporte, cliente):
     assert soporte.get("/api/v1/auth/me/").data["es_personal"] is True
     assert cliente(UsuarioFactory()).get("/api/v1/auth/me/").data["es_personal"] is False
+
+
+def test_con_change_usuario_no_se_desactiva_a_un_superusuario(cliente):
+    """El permiso deja tocar usuarios, no a alguien de más nivel: siempre queda quien administra el sistema."""
+    from django.contrib.auth.models import Permission
+
+    admin = UsuarioFactory(is_staff=True)
+    admin.user_permissions.add(*Permission.objects.filter(codename__in=["view_usuario", "change_usuario"]))
+    jefe, normal = UsuarioFactory(is_staff=True, is_superuser=True), UsuarioFactory()
+    c = cliente(admin)
+    assert c.patch(URL + f"usuarios/{jefe.pk}/", {"is_active": False}).status_code == 403
+    assert c.patch(URL + f"usuarios/{normal.pk}/", {"is_active": False}).status_code == 200
+    jefe.refresh_from_db()
+    assert jefe.is_active

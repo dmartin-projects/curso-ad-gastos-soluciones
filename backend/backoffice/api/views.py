@@ -18,7 +18,7 @@ from django_celery_beat.models import PeriodicTask
 from drf_spectacular.utils import OpenApiParameter, extend_schema
 from rest_framework import mixins, status, viewsets
 from rest_framework.decorators import action
-from rest_framework.exceptions import ValidationError
+from rest_framework.exceptions import PermissionDenied, ValidationError
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
@@ -263,6 +263,10 @@ class UsuarioSoporteViewSet(mixins.UpdateModelMixin, viewsets.ReadOnlyModelViewS
     def perform_update(self, serializer):
         if serializer.instance == self.request.user:
             raise ValidationError({"is_active": ["No puedes desactivar tu propia cuenta."]})
+        # change_usuario no basta para tocar a alguien de más nivel: el grupo "Administración" (ejercicio 4) no puede
+        # desactivar a un superusuario y dejar el sistema sin ninguno
+        if serializer.instance.is_superuser and not self.request.user.is_superuser:
+            raise PermissionDenied("Solo un superusuario puede cambiar a otro superusuario.")
         antes = model_to_dict(serializer.instance, fields=["is_active"])
         usuario = serializer.save()
         # un usuario desactivado deja de poder usar su access token en la siguiente petición:
