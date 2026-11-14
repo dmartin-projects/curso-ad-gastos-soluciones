@@ -24,7 +24,7 @@ class Command(BaseCommand):
             self._crear_bd()
             call_command("migrate", interactive=False, verbosity=0)
         call_command("flush", interactive=False, verbosity=0)  # vacía las tablas; post_migrate recrea los grupos
-        call_command("seed", movimientos=300, verbosity=0)  # demo@example.com / demo12345-demo
+        call_command("seed", movimientos=300, forzar=True, verbosity=0)  # demo@example.com / demo12345-demo
         soporte = Usuario.objects.create_user("soporte@example.com", "soporte12345", nombre="Soporte", is_staff=True)
         soporte.groups.add(Group.objects.get(name="Soporte"))
         self.stdout.write(self.style.SUCCESS("BD E2E preparada"))

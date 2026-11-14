@@ -2,7 +2,8 @@ import random
 from datetime import date, timedelta
 from decimal import Decimal
 
-from django.core.management.base import BaseCommand
+from django.conf import settings
+from django.core.management.base import BaseCommand, CommandError
 from django.db import transaction
 
 from finanzas.models import Comercio, Cuenta, Movimiento, Presupuesto
@@ -27,9 +28,13 @@ class Command(BaseCommand):
     def add_arguments(self, parser):
         parser.add_argument("--movimientos", type=int, default=2000)
         parser.add_argument("--email", default="demo@example.com")
+        parser.add_argument("--forzar", action="store_true", help="Sin DEBUG (la CI de producción, los tests)")
 
     @transaction.atomic
-    def handle(self, *args, movimientos, email, **opciones):
+    def handle(self, *args, movimientos, email, forzar=False, **opciones):
+        # Crea un usuario con una contraseña publicada en el curso: en producción, solo si se pide a sabiendas
+        if not settings.DEBUG and not forzar:
+            raise CommandError("seed crea demo@example.com con una contraseña conocida: solo con DEBUG, o --forzar.")
         usuario, creado = Usuario.objects.get_or_create(email=email, defaults={"nombre": "Demo", "is_active": True})
         if creado:
             usuario.set_password("demo12345-demo")
@@ -57,7 +62,11 @@ class Command(BaseCommand):
                 )
             )
         for mes in range(18):  # nóminas
-            dia = (hoy.replace(day=1) - timedelta(days=30 * mes)).replace(day=28)
+            # restando meses de verdad: con "30 días por mes", desde el 1 de marzo salían enero y dos diciembres
+            anio, indice = divmod(hoy.year * 12 + hoy.month - 1 - mes, 12)
+            dia = date(anio, indice + 1, 28)
+            if dia > hoy:  # la de este mes, solo si ya ha llegado el 28
+                continue
             nuevos.append(
                 Movimiento(
                     hogar=hogar,

@@ -230,7 +230,7 @@ jobs:
         run: |
           $COMPOSE exec -T web python manage.py shell -c \
             "from django.core.files.storage import default_storage as s; s.connection.meta.client.create_bucket(Bucket=s.bucket_name)"
-          $COMPOSE exec -T web python manage.py seed --movimientos 50
+          $COMPOSE exec -T web python manage.py seed --movimientos 50 --forzar  # sin DEBUG: producción de verdad
 
       - uses: actions/setup-node@v4
         with:
