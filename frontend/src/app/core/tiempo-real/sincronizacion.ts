@@ -60,6 +60,9 @@ export class Sincronizacion {
       case 'importaciones_cambiadas':
         invalidar('importaciones');
         break;
+      case 'informes_cambiados': // uno nuevo o regenerado: la lista de "Informes" se refresca sola
+        invalidar('informes');
+        break;
       case 'importacion_progreso':
         this.queryClient.setQueryData<Importacion>(
           ['hogar', hogar, 'importaciones', datos['id']],

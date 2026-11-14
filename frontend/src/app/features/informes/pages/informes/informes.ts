@@ -27,7 +27,7 @@ export default class Informes {
   protected readonly enviar = signal(false);
   protected readonly anual = signal(false);
 
-  /** Se refresca solo cuando llega la notificación "informe_listo" (invalida ['hogar', h, …]). */
+  /** Se refresca sola con el evento "informes_cambiados" del WebSocket (Sincronizacion invalida esta clave). */
   protected readonly informes = injectQuery(() => ({
     queryKey: ['hogar', this.hogarId(), 'informes'],
     queryFn: () => lastValueFrom(this.api.listar(this.hogarId())),

@@ -34,6 +34,12 @@ describe('Sincronizacion', () => {
     ]);
   });
 
+  it('un informe generado refresca la lista de informes de ese hogar', () => {
+    const invalidar = vi.spyOn(queryClient, 'invalidateQueries');
+    mensajes.next({ tipo: 'evento', evento: 'informes_cambiados', hogar: 3, datos: { id: 5 } });
+    expect(invalidar.mock.calls.map(([f]) => f?.queryKey)).toEqual([['hogar', 3, 'informes']]);
+  });
+
   it('el progreso de una importación se escribe en la caché sin pedir nada', () => {
     queryClient.setQueryData(['hogar', 3, 'importaciones', 9], {
       id: 9,

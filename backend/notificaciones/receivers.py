@@ -188,6 +188,7 @@ def al_borrar_membresia(sender, instance, **kwargs):
 # ── Informes ──
 @receiver(informe_generado, dispatch_uid="notif_informe_generado")
 def al_generar_informe(sender, informe, **kwargs):
+    emitir_a_hogar(informe.hogar_id, "informes_cambiados", {"id": informe.pk})  # quien está en "Informes" lo ve
     notificar(
         get_user_model().objects.filter(membresias__hogar_id=informe.hogar_id, is_active=True),
         tipo=T.INFORME_LISTO,
