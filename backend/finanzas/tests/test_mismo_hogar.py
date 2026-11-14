@@ -32,6 +32,31 @@ def test_la_bd_rechaza_categoria_de_otro_hogar(dos_hogares):
         Movimiento.objects.filter(pk=m.pk).update(categoria=categoria_b)
 
 
+@pytest.mark.parametrize("campo", ["cuenta", "comercio"])
+def test_la_bd_rechaza_cuenta_o_comercio_de_otro_hogar(db, campo):
+    """0009: las otras dos FK de un movimiento hacia cosas de un hogar, con la misma FK compuesta que la categoría."""
+    from finanzas.models import Comercio
+
+    a, b = HogarFactory(), HogarFactory()
+    m = MovimientoFactory(hogar=a, cuenta=CuentaFactory(hogar=a))
+    ajeno = {"cuenta": lambda: CuentaFactory(hogar=b), "comercio": lambda: Comercio.objects.create(hogar=b, nombre="X")}
+    with pytest.raises(IntegrityError, match=f"movimiento_{campo}_mismo_hogar"), transaction.atomic():
+        with connection.cursor() as c:
+            c.execute("SET CONSTRAINTS ALL IMMEDIATE")
+        Movimiento.objects.filter(pk=m.pk).update(**{campo: ajeno[campo]()})
+
+
+def test_borrar_un_comercio_solo_anula_el_comercio(db):
+    from finanzas.models import Comercio
+
+    hogar = HogarFactory()
+    comercio = Comercio.objects.create(hogar=hogar, nombre="Mercadona")
+    m = MovimientoFactory(hogar=hogar, cuenta=CuentaFactory(hogar=hogar), comercio=comercio)
+    comercio.delete()
+    m.refresh_from_db()
+    assert m.comercio_id is None and m.hogar_id == hogar.pk
+
+
 def test_borrar_la_categoria_solo_anula_categoria(db):
     hogar = HogarFactory()
     categoria = CategoriaFactory(hogar=hogar)
