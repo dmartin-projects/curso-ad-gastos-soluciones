@@ -2,21 +2,20 @@
 # infra/desplegar.sh — se ejecuta EN el servidor: VERSION=v1.4.0 ./infra/desplegar.sh (módulos 66 y 83)
 set -euo pipefail
 cd "$(dirname "$0")/.."                         # /opt/gastos
-NUEVA="${VERSION:?Indica la versión: VERSION=v1.4.0 $0}"   # antes de leer .env, que también define VERSION
+NUEVA="${VERSION:?Indica la versión: VERSION=v1.4.0 $0}"   # la del entorno: gana a la que Compose lee de .env
 # La versión viene del nombre de una tag (o del commit): solo con el formato esperado, que acaba en el .env,
 # en un sed y en el nombre de la imagen
 [[ $NUEVA =~ ^v?[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "❌ Versión no válida: '$NUEVA'"; exit 1; }
-set -a                                         # exporta lo que se lea de .env: DOMINIO, GHCR_OWNER…
-# shellcheck source=/dev/null
-. ./.env
-set +a
+# De .env, solo el dominio (para la comprobación de salud). Sin ". ./.env": Compose y bash no leen igual las comillas,
+# los $ ni los espacios (una contraseña con $, un DEFAULT_FROM_EMAIL="Gastos <…>"). Compose ya lee .env él solo
+DOMINIO=$(grep -E '^DOMINIO=' .env | cut -d= -f2-)
 export VERSION="${NUEVA#v}"                    # v1.4.0 → 1.4.0 (la etiqueta de la imagen)
 COMPOSE="docker compose -f compose.prod.yaml ${COMPOSE_EXTRA:-}"
 SERVICIOS="worker worker-ocr beat tasks-worker" # web y proxy van aparte (ejercicio 3)
 export COMPOSE_EXTRA
 
 echo "▶ Desplegando $VERSION"
-ANTERIOR=$(cat .version-actual 2>/dev/null || echo latest)
+ANTERIOR=$(cat .version-actual 2>/dev/null || true)  # vacío en el primer despliegue: no hay a qué volver
 
 $COMPOSE pull --quiet
 $COMPOSE up -d db redis rabbitmq
@@ -45,6 +44,10 @@ for _ in $(seq 1 30); do
   sleep 2
 done
 
+if [[ -z $ANTERIOR ]]; then  # "latest" sería la imagen que se acaba de publicar: la misma que no responde
+  echo "❌ La versión $VERSION no responde, y es el primer despliegue: no hay versión anterior. Mira los logs."
+  exit 1
+fi
 echo "❌ La versión $VERSION no responde: volviendo a $ANTERIOR"
 # shellcheck disable=SC2086
 VERSION=$ANTERIOR ./infra/rotar-web.sh

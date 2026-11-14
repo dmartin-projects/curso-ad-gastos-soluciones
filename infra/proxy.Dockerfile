@@ -1,6 +1,8 @@
 # syntax=docker/dockerfile:1
 # infra/proxy.Dockerfile — Caddy con la SPA dentro (contexto: la raíz del proyecto)
-FROM node:24-alpine AS frontend
+# --platform=$BUILDPLATFORM: Angular se compila una vez, en la arquitectura del runner (amd64), y no otra bajo QEMU
+# para arm64. Lo que sale son archivos estáticos, iguales para las dos: solo la etapa de Caddy es por plataforma
+FROM --platform=$BUILDPLATFORM node:24-alpine AS frontend
 WORKDIR /app
 COPY frontend/package.json frontend/package-lock.json ./
 RUN --mount=type=cache,target=/root/.npm npm ci
