@@ -7,11 +7,14 @@ logger = logging.getLogger(__name__)
 
 
 def agrupar(clave: str, segundos: int, tarea, *args) -> bool:
-    """*Debounce* entre procesos: encola `tarea` dentro de `segundos`, salvo que ya haya una pendiente.
+    """*Throttle* entre procesos, con ejecución al final de la ventana (*trailing*): encola `tarea` dentro de
+    `segundos`, salvo que ya haya una pendiente.
 
     Borrar 500 movimientos emite 500 post_delete; sin agrupar serían 500 tareas idénticas.
     `cache.add` solo escribe si la clave no existe y es atómico en Redis: el primero gana y el resto
     se descarta. Como la tarea se ejecuta al final de la ventana, ve también los cambios de los demás.
+    No es un *debounce* (`debounceTime`, módulo 46): ese reinicia la espera con cada evento, y una importación de
+    20 000 filas podría no disparar hasta el final. Aquí la ventana la fija el primer evento.
     """
     if not settings.AGRUPAR_TAREAS:  # E2E (Celery "eager"): ver config/settings/e2e.py
         tarea.apply_async(args)

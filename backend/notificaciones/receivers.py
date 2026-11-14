@@ -106,7 +106,9 @@ def al_terminar_importacion(sender, importacion, **kwargs):
         tipo, titulo = T.IMPORTACION_COMPLETADA, _("Importación de %(archivo)s completada")
         mensaje = _("%(creados)s movimientos nuevos y %(conciliados)s conciliados con gastos que ya tenías.")
     else:
-        tipo, titulo, mensaje = T.IMPORTACION_ERROR, _("Error al importar %(archivo)s"), _("%(error)s")
+        # un mensaje fijo y traducible: importacion.error llega en castellano (services.fallar) y va en datos["error"]
+        tipo, titulo = T.IMPORTACION_ERROR, _("Error al importar %(archivo)s")
+        mensaje = _("No se pudo completar la importación. Ábrela para ver el motivo; puedes deshacerla y repetirla.")
     notificar(
         [importacion.subido_por],
         tipo=tipo,

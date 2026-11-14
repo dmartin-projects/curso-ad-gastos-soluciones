@@ -1,3 +1,5 @@
+import json
+
 from channels.db import database_sync_to_async
 from channels.generic.websocket import AsyncJsonWebsocketConsumer
 
@@ -28,6 +30,19 @@ class NotificacionesConsumer(AsyncJsonWebsocketConsumer):
     async def disconnect(self, code):
         for grupo in getattr(self, "grupos", []):
             await self.channel_layer.group_discard(grupo, self.channel_name)
+
+    async def receive(self, text_data=None, bytes_data=None, **kwargs):
+        # Solo se aceptan objetos JSON en texto. Lo demás (binario, texto que no es JSON, una lista) cierra con 1003
+        # ("datos que no se aceptan"): sin esto, la excepción tumbaba el consumer con un traceback en el log por cada
+        # mensaje, y cualquier cliente autenticado podía llenarlo
+        try:
+            contenido = json.loads(text_data) if text_data else None
+        except ValueError:
+            contenido = None
+        if not isinstance(contenido, dict):
+            await self.close(code=1003)
+            return
+        await self.receive_json(contenido, **kwargs)
 
     async def receive_json(self, contenido, **kwargs):
         if contenido.get("accion") == "ping":  # latido del cliente: mantiene viva la conexión tras proxies

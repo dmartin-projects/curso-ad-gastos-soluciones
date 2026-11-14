@@ -9,6 +9,8 @@ from conftest import CategoriaFactory, CuentaFactory, MovimientoFactory, Usuario
 from finanzas.models import Movimiento, Presupuesto
 from finanzas.services.presupuestos import comprobar_presupuestos
 from finanzas.signals import movimientos_cambiados
+from importaciones.models import Importacion
+from importaciones.signals import importacion_terminada
 from notificaciones.models import Notificacion
 
 pytestmark = pytest.mark.django_db
@@ -201,3 +203,24 @@ def test_ticket_websocket_requiere_sesion(api, cliente):
     assert api.post("/api/v1/notificaciones/ws-ticket/").status_code == 401
     r = cliente(UsuarioFactory()).post("/api/v1/notificaciones/ws-ticket/")
     assert r.status_code == 201 and len(r.data["ticket"]) >= 40 and r.data["caduca_en"] == 30
+
+
+def test_la_notificacion_de_una_importacion_fallida_es_un_texto_fijo_y_el_motivo_va_en_datos(hogar_con_roles):
+    """El mensaje se traduce al idioma de quien la recibe; el motivo (en castellano, de fallar) no: va en datos."""
+    hogar, roles = hogar_con_roles
+    imp = Importacion.objects.create(
+        hogar=hogar,
+        cuenta=CuentaFactory(hogar=hogar),
+        archivo="importaciones/x.csv",
+        nombre_original="octubre.csv",
+        formato="csv",
+        huella_archivo="f" * 64,
+        subido_por=roles["miembro"],
+        estado=Importacion.Estado.ERROR,
+        error="No se encuentran las columnas de fecha, concepto e importe.",
+    )
+    importacion_terminada.send(sender=Importacion, importacion=imp)
+    n = Notificacion.objects.get(usuario=roles["miembro"], tipo=T.IMPORTACION_ERROR)
+    assert n.titulo == "Error al importar octubre.csv"
+    assert n.mensaje.startswith("No se pudo completar la importación") and "columnas" not in n.mensaje
+    assert n.datos["error"] == imp.error

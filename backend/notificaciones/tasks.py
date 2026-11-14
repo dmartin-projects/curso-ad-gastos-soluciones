@@ -21,7 +21,7 @@ def enviar_email_notificacion(notificacion_id: int) -> None:
 
 @shared_task(ignore_result=True)
 def emitir_evento_hogar(hogar_id: int, evento: str) -> None:
-    """Se encola con `agrupar` (debounce): un aviso por ventana, aunque cambien 500 movimientos."""
+    """Se encola con `agrupar` (throttle): un aviso por ventana, aunque cambien 500 movimientos."""
     emitir_a_hogar(hogar_id, evento)
 
 

@@ -124,7 +124,7 @@ def test_limpieza_esta_en_beat(settings):
     assert limpiar_notificaciones_leidas() == 0
 
 
-# ── 4. Un aviso por ventana (debounce) ──
+# ── 4. Un aviso por ventana (throttle) ──
 @pytest.fixture
 def encoladas(monkeypatch):
     """La tarea, sustituida por una lista: qué comprobaciones se encolan y con qué espera (countdown)."""
