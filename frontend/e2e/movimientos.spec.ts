@@ -23,6 +23,15 @@ test('crear un gasto y encontrarlo con la búsqueda', async ({ page }) => {
   const fila = page.locator('[data-fila]', { hasText: 'Cena cumpleaños' }); // la fila (no es un botón: módulo 82)
   await expect(fila).toContainText('-18,40 €');
   await expect(fila).toContainText('Restaurantes');
+
+  // Cada filtro es una entrada del historial: "atrás" lo deshace y deja la búsqueda
+  await page.getByRole('radio', { name: 'Ingresos' }).click();
+  await expect(page).toHaveURL(/tipo=ingreso/);
+  await expect(fila).toBeHidden();
+  await page.goBack();
+  await expect(page).not.toHaveURL(/tipo=/);
+  await expect(page).toHaveURL(/q=cumplea/);
+  await expect(fila).toBeVisible();
   sinErrores();
 });
 

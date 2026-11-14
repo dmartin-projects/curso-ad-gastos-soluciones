@@ -187,11 +187,12 @@ export default class Movimientos {
   }
 
   protected filtrar(cambio: Partial<ConsultaMovimientos>) {
-    // replaceUrl: cada letra de la búsqueda no debe crear una entrada en el historial del navegador
+    // Cada filtro es una entrada del historial ("atrás" lo deshace), menos la búsqueda: cada pausa al teclear
+    // crearía una, y "atrás" iría letra a letra
     this.router.navigate([], {
       queryParams: cambio,
       queryParamsHandling: 'merge',
-      replaceUrl: true,
+      replaceUrl: 'q' in cambio,
     });
   }
 

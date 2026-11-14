@@ -94,9 +94,7 @@ export default class Dashboard {
 
   protected moverMes(delta: number) {
     const [a, m] = this.mesActual().split('-').map(Number);
-    this.router.navigate([], {
-      queryParams: { mes: mesDe(new Date(a, m - 1 + delta, 1)) },
-      replaceUrl: true,
-    });
+    // sin replaceUrl: "atrás" vuelve al mes que se estaba viendo
+    this.router.navigate([], { queryParams: { mes: mesDe(new Date(a, m - 1 + delta, 1)) } });
   }
 }

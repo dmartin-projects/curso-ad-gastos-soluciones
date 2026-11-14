@@ -63,7 +63,7 @@ export default class Tickets {
   }
 
   protected filtrar(estado: string) {
-    this.router.navigate([], { queryParams: { estado: estado || null }, replaceUrl: true });
+    this.router.navigate([], { queryParams: { estado: estado || null } }); // "atrás" vuelve al filtro anterior
   }
 
   // ── Subir un ticket: SubirTicket pide, la page sube con su service y le pasa el progreso y el error
