@@ -61,10 +61,10 @@ def sugerir_categoria(hogar, comercio: Comercio | None, nombre_sugerido: str = "
 
 
 def aprender_categoria(comercio: Comercio | None, categoria: Categoria | None) -> bool:
-    """Lo que un usuario confirma enseña al comercio (global), pero solo la primera vez.
+    """Lo que un usuario confirma enseña al comercio (que es de su hogar), pero solo la primera vez.
 
-    UPDATE condicional: dos confirmaciones simultáneas no se pisan, y una vez aprendida no cambia
-    por lo que elija cada hogar (cada hogar ya tiene su propio historial, que gana siempre).
+    UPDATE condicional: dos confirmaciones simultáneas no se pisan, y una vez aprendida no cambia: lo que el hogar
+    elija después ya lo recoge su historial, que gana siempre.
     """
     if comercio is None or categoria is None:
         return False

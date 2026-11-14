@@ -133,7 +133,7 @@ def test_confirmar_no_da_de_alta_comercios_con_el_texto_del_usuario(escenario, s
     )
 
     assert r.status_code == 200
-    # El catálogo de comercios es global (autocompletado de todos los hogares): el texto libre solo se reconoce
+    # El texto libre del usuario solo se reconoce: no es un nombre comercial y no da de alta un comercio
     assert set(Comercio.objects.values_list("nombre", flat=True)) == comercios
     assert Movimiento.objects.get(pk=r.data["movimiento"]["id"]).comercio is None
 
