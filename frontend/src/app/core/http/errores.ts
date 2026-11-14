@@ -16,6 +16,9 @@ export class ErrorApi extends Error {
   ) {
     super(titulo);
   }
+
+  /** El interceptor ya lo enseñó (0, 403, 429, 5xx). Si no, y nadie lo captura, lo enseña ErroresGlobales. */
+  avisado = false;
 }
 
 /**
@@ -57,6 +60,7 @@ export const erroresInterceptor: HttpInterceptorFn = (req, next) => {
             [0, 403, 429, 500, 502, 503].includes(e.status)
           ) {
             avisos.error(error.titulo);
+            error.avisado = true;
           }
           return throwError(() => error);
         }),

@@ -24,7 +24,12 @@ export class ErroresGlobales implements ErrorHandler {
 
   handleError(error: unknown): void {
     if (esFalloDeCarga(error) && recargarUnaVez()) return; // un despliegue nuevo: a por él
-    if (error instanceof ErrorApi) return; // de la API: ya avisó el interceptor y Django lo tiene
+    if (error instanceof ErrorApi) {
+      // De la API: Django ya lo tiene, no se informa. Un 400, 404, 409 o 412 no lo avisa el interceptor (casi
+      // siempre lo trata la pantalla); si ha llegado aquí, nadie lo hizo, y el usuario tiene que verlo
+      if (!error.avisado) this.injector.get(Avisos).error(error.titulo);
+      return;
+    }
     console.error(error);
     const referencia = crypto.randomUUID();
     this.injector

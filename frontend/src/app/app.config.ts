@@ -18,11 +18,12 @@ import {
   withInMemoryScrolling,
   withNavigationErrorHandler,
 } from '@angular/router';
-import { provideTanStackQuery, QueryClient } from '@tanstack/angular-query-experimental';
+import { provideTanStackQuery } from '@tanstack/angular-query-experimental';
 
 import { routes } from './app.routes';
 import { authInterceptor } from './core/auth/auth.interceptor';
 import { AuthStore } from './core/auth/auth-store';
+import { CLIENTE_CONSULTAS } from './core/errores/cliente-consultas';
 import { ErroresGlobales } from './core/errores/errores-globales';
 import { esFalloDeCarga, recargarUnaVez } from './core/errores/recarga';
 import { cabecerasInterceptor } from './core/http/cabeceras';
@@ -53,13 +54,7 @@ export const appConfig: ApplicationConfig = {
       withXhr(),
       withInterceptors([cabecerasInterceptor, erroresInterceptor, authInterceptor]),
     ),
-    provideTanStackQuery(
-      new QueryClient({
-        defaultOptions: {
-          queries: { staleTime: 30_000, retry: 1, refetchOnWindowFocus: true },
-        },
-      }),
-    ),
+    provideTanStackQuery(CLIENTE_CONSULTAS), // con los errores de las mutations para ErroresGlobales
     { provide: LOCALE_ID, useValue: 'es' },
     { provide: DEFAULT_CURRENCY_CODE, useValue: 'EUR' },
     provideAppInitializer(() => {

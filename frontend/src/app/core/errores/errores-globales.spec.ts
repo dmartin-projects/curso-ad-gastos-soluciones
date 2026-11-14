@@ -37,9 +37,18 @@ describe('ErroresGlobales (el ErrorHandler de la app)', () => {
 
   it('un error de la API no se vuelve a avisar ni a informar (ya lo hizo el interceptor)', () => {
     const { manejador, http, aviso } = configurar();
-    manejador.handleError(new ErrorApi(403, 'sin_permiso', 'No tienes permiso.', {}, 'req-1'));
+    const error = new ErrorApi(403, 'sin_permiso', 'No tienes permiso.', {}, 'req-1');
+    error.avisado = true;
+    manejador.handleError(error);
     expect(aviso).not.toHaveBeenCalled();
     http.expectNone('/api/v1/errores-cliente/');
+  });
+
+  it('uno que el interceptor no avisó (un 404) y nadie capturó: su título, sin informe', () => {
+    const { manejador, http, aviso } = configurar();
+    manejador.handleError(new ErrorApi(404, 'no_encontrado', 'El informe ya no existe.'));
+    expect(aviso).toHaveBeenCalledExactlyOnceWith('El informe ya no existe.');
+    http.expectNone('/api/v1/errores-cliente/'); // Django ya lo tiene
   });
 
   it('un error en bucle no inunda los logs: como mucho 10 informes', () => {
