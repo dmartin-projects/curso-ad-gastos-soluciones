@@ -1,6 +1,6 @@
 /**
  * Tipos de la API, generados a partir del esquema OpenAPI del backend (módulo 38):
- *   npx openapi-typescript ../backend/schema.yml -o src/app/core/api/esquema.ts
+ *   npm run api:tipos   (openapi-typescript ../backend/schema.yml -o src/app/core/api/esquema.ts)
  * Aquí solo se les da un nombre corto. Si el backend cambia un campo, `ng build` falla donde se use.
  */
 import type { components } from './esquema';
