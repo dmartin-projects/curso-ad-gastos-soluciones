@@ -44,13 +44,17 @@ from usuarios.services import avisar_sesiones_revocadas
 from . import serializers as s
 
 PERSONAL = [IsAuthenticated, EsPersonal, PermisosPorAccion]
-ATASCADO = timedelta(minutes=15)
+ATASCADO = timedelta(minutes=30)  # un ticket vivo se reclama cada 15 min como mucho (retry_backoff_max=900)
 SUPLANTACION = timedelta(minutes=5)
 M = RegistroAuditoria.Accion.MODIFICAR
 
 
 def _ticket_atascado():
     return Q(estado__in=[Ticket.Estado.PENDIENTE, Ticket.Estado.PROCESANDO], actualizado__lt=timezone.now() - ATASCADO)
+
+
+def _importacion_parada():
+    return Q(estado__in=["pendiente", "analizando", "importando"], actualizado__lt=timezone.now() - ATASCADO)
 
 
 class ResumenView(APIView):
@@ -110,7 +114,7 @@ class TicketSoporteViewSet(viewsets.ReadOnlyModelViewSet):
         return qs
 
     @extend_schema(
-        parameters=[OpenApiParameter("atascado", bool, description="Más de 15 min sin terminar")],
+        parameters=[OpenApiParameter("atascado", bool, description="Más de 30 min sin moverse")],
     )
     def list(self, request, *args, **kwargs):
         return super().list(request, *args, **kwargs)
@@ -118,7 +122,9 @@ class TicketSoporteViewSet(viewsets.ReadOnlyModelViewSet):
     @extend_schema(request=s.IdsSerializer, responses=s.ResultadoLoteSerializer)
     @action(detail=False, methods=["post"])
     def reprocesar(self, request, *args, **kwargs):
-        """Reprocesa varios tickets (los que no estén en error o en revisión se omiten)."""
+        """Reprocesa varios tickets: los de error o revisión empiezan de cero; los atascados se vuelven a encolar.
+
+        Se omiten los procesados y los que siguen vivos (en pendiente o procesando, pero moviéndose)."""
         ids = s.IdsSerializer(data=request.data)
         ids.is_valid(raise_exception=True)
         hechos = omitidos = 0
@@ -126,7 +132,12 @@ class TicketSoporteViewSet(viewsets.ReadOnlyModelViewSet):
             antes = model_to_dict(ticket)
             try:
                 with transaction.atomic():
-                    ticket = tickets.reprocesar(ticket)
+                    if ticket.estado in (Ticket.Estado.PENDIENTE, Ticket.Estado.PROCESANDO):
+                        if not tickets.desatascar(ticket, quieto=ATASCADO):
+                            raise TicketNoReprocesable()
+                        ticket.refresh_from_db()
+                    else:
+                        ticket = tickets.reprocesar(ticket)
                     registrar(ticket, M, request.user, antes=antes)
                 hechos += 1
             except TicketNoReprocesable:
@@ -141,11 +152,21 @@ class ImportacionSoporteViewSet(viewsets.ReadOnlyModelViewSet):
         "list": ["importaciones.view_importacion"],
         "retrieve": ["importaciones.view_importacion"],
         "deshacer": ["importaciones.change_importacion"],
+        "detener": ["importaciones.change_importacion"],
     }
     filterset_fields = ["estado", "hogar"]
     search_fields = ["=id", "hogar__nombre", "nombre_original"]
     ordering = ["-creado"]
-    queryset = Importacion.objects.select_related("hogar")
+
+    def get_queryset(self):
+        qs = Importacion.objects.select_related("hogar")
+        if self.request.query_params.get("parada") == "true":
+            qs = qs.filter(_importacion_parada())
+        return qs
+
+    @extend_schema(parameters=[OpenApiParameter("parada", bool, description="Más de 30 min sin moverse")])
+    def list(self, request, *args, **kwargs):
+        return super().list(request, *args, **kwargs)
 
     @extend_schema(request=None, responses=s.ImportacionSoporteSerializer)
     @action(detail=True, methods=["post"])
@@ -158,6 +179,19 @@ class ImportacionSoporteViewSet(viewsets.ReadOnlyModelViewSet):
                 registrar(importacion, M, request.user, antes=antes)
         except ImportacionNoDeshacible as e:
             raise ValidationError({"estado": [str(e)]}) from e
+        return Response(self.get_serializer(importacion).data)
+
+    @extend_schema(request=None, responses=s.ImportacionSoporteSerializer)
+    @action(detail=True, methods=["post"])
+    def detener(self, request, *args, **kwargs):
+        """Una importación parada pasa a error; desde ahí, soporte o el usuario pueden deshacerla."""
+        importacion = self.get_object()
+        antes = model_to_dict(importacion)
+        with transaction.atomic():
+            if not importaciones.abandonar(importacion, quieta=ATASCADO):
+                raise ValidationError({"estado": ["La importación no está parada: sigue avanzando o ya terminó."]})
+            importacion.refresh_from_db()
+            registrar(importacion, M, request.user, antes=antes)
         return Response(self.get_serializer(importacion).data)
 
 

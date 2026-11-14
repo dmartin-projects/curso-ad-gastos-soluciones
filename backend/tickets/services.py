@@ -219,6 +219,20 @@ def rescatar_atascados(*, minutos: int = 60, max_intentos: int = 8) -> int:
     return rescatados
 
 
+def desatascar(ticket: Ticket, *, quieto: timedelta) -> bool:
+    """Soporte: vuelve a encolar un ticket parado en pendiente o procesando, sin esperar al barrido.
+
+    Solo si lleva `quieto` sin moverse: uno vivo se reclama al menos cada 15 minutos (empezar actualiza la fecha),
+    y encolar uno que se está procesando sería trabajo doble. Los intentos vuelven a 0: lo pide una persona."""
+    ahora = timezone.now()
+    movidos = Ticket.objects.filter(
+        pk=ticket.pk, estado__in=[E.PENDIENTE, E.PROCESANDO], actualizado__lt=ahora - quieto
+    ).update(actualizado=ahora, intentos=0)
+    if movidos:
+        _encolar(ticket.pk)
+    return bool(movidos)
+
+
 # ── 3. Acciones del usuario ──
 @transaction.atomic
 def confirmar(ticket: Ticket, *, datos: dict, usuario) -> Ticket:

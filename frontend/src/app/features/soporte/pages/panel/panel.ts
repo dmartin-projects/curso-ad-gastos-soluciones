@@ -55,6 +55,11 @@ export default class Panel {
     queryFn: () => lastValueFrom(this.api.importaciones({ estado: 'error' })),
   }));
 
+  protected readonly paradas = injectQuery(() => ({
+    queryKey: ['soporte', 'importaciones', 'parada'],
+    queryFn: () => lastValueFrom(this.api.importaciones({ parada: true })),
+  }));
+
   protected alternar(id: number) {
     this.seleccion.update((s) => (s.includes(id) ? s.filter((x) => x !== id) : [...s, id]));
   }
@@ -67,6 +72,19 @@ export default class Panel {
       return this.queryClient.invalidateQueries({ queryKey: ['soporte'] });
     },
   }));
+
+  protected async detener(id: number) {
+    if (
+      !(await this.confirmaciones.preguntar(
+        'Detener importación',
+        'Pasará a error y podrás deshacer lo que llegó a importar.',
+        'Detener',
+      ))
+    )
+      return;
+    await lastValueFrom(this.api.detener(id));
+    await this.queryClient.invalidateQueries({ queryKey: ['soporte'] });
+  }
 
   protected async deshacer(id: number) {
     if (

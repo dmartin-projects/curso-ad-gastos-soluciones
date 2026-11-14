@@ -43,6 +43,12 @@ export class SoporteApi {
       null,
     );
   }
+  detener(id: number) {
+    return this.http.post<ImportacionSoporte>(
+      `${this.backoffice}/importaciones/${id}/detener/`,
+      null,
+    );
+  }
   hogares(params: ParamsListado) {
     return this.http.get<Pagina<HogarSoporte>>(`${this.backoffice}/hogares/`, { params });
   }

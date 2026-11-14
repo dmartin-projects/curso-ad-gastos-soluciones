@@ -302,6 +302,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/backoffice/importaciones/{id}/detener/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Una importación parada pasa a error; desde ahí, soporte o el usuario pueden deshacerla. */
+        post: operations["backoffice_importaciones_detener_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/backoffice/movimientos/": {
         parameters: {
             query?: never;
@@ -443,7 +460,11 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** @description Reprocesa varios tickets (los que no estén en error o en revisión se omiten). */
+        /**
+         * @description Reprocesa varios tickets: los de error o revisión empiezan de cero; los atascados se vuelven a encolar.
+         *
+         *     Se omiten los procesados y los que siguen vivos (en pendiente o procesando, pero moviéndose).
+         */
         post: operations["backoffice_tickets_reprocesar_create"];
         delete?: never;
         options?: never;
@@ -2851,6 +2872,8 @@ export interface operations {
                 page?: number;
                 /** @description Número de resultados a devolver por página. */
                 page_size?: number;
+                /** @description Más de 30 min sin moverse */
+                parada?: boolean;
                 /** @description Un término de búsqueda. */
                 search?: string;
             };
@@ -2893,6 +2916,28 @@ export interface operations {
         };
     };
     backoffice_importaciones_deshacer_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Un valor de entero único que identifique este importación. */
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImportacionSoporte"];
+                };
+            };
+        };
+    };
+    backoffice_importaciones_detener_create: {
         parameters: {
             query?: never;
             header?: never;
@@ -3093,7 +3138,7 @@ export interface operations {
     backoffice_tickets_list: {
         parameters: {
             query?: {
-                /** @description Más de 15 min sin terminar */
+                /** @description Más de 30 min sin moverse */
                 atascado?: boolean;
                 /**
                  * @description * `pendiente` - Pendiente

@@ -492,6 +492,11 @@ paths:
         description: Número de resultados a devolver por página.
         schema:
           type: integer
+      - in: query
+        name: parada
+        schema:
+          type: boolean
+        description: Más de 30 min sin moverse
       - name: search
         required: false
         in: query
@@ -535,6 +540,30 @@ paths:
   /api/v1/backoffice/importaciones/{id}/deshacer/:
     post:
       operationId: backoffice_importaciones_deshacer_create
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: Un valor de entero único que identifique este importación.
+        required: true
+      tags:
+      - backoffice
+      security:
+      - jwtAuth: []
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ImportacionSoporte'
+          description: ''
+  /api/v1/backoffice/importaciones/{id}/detener/:
+    post:
+      operationId: backoffice_importaciones_detener_create
+      description: Una importación parada pasa a error; desde ahí, soporte o el usuario
+        pueden deshacerla.
       parameters:
       - in: path
         name: id
@@ -776,7 +805,7 @@ paths:
         name: atascado
         schema:
           type: boolean
-        description: Más de 15 min sin terminar
+        description: Más de 30 min sin moverse
       - in: query
         name: estado
         schema:
@@ -858,8 +887,10 @@ paths:
   /api/v1/backoffice/tickets/reprocesar/:
     post:
       operationId: backoffice_tickets_reprocesar_create
-      description: Reprocesa varios tickets (los que no estén en error o en revisión
-        se omiten).
+      description: |-
+        Reprocesa varios tickets: los de error o revisión empiezan de cero; los atascados se vuelven a encolar.
+
+        Se omiten los procesados y los que siguen vivos (en pendiente o procesando, pero moviéndose).
       tags:
       - backoffice
       requestBody:

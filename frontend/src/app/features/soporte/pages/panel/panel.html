@@ -77,6 +77,23 @@
   }
 </ul>
 
+<h2 class="mt-6 mb-2 text-lg font-medium">Importaciones paradas</h2>
+<ul class="divide-y">
+  @for (i of paradas.data()?.results ?? []; track i.id) {
+    <li class="flex items-center gap-3 py-2">
+      <span class="min-w-0 flex-1 truncate"
+        >{{ i.hogar_nombre }} · {{ i.nombre_original }}
+        <span class="block text-xs text-texto-suave"
+          >{{ i.estado }} · {{ i.progreso }} % · subida {{ i.creado | date: 'short' }}</span
+        ></span
+      >
+      <button mat-stroked-button (click)="detener(i.id)">Detener</button>
+    </li>
+  } @empty {
+    <li class="py-4 text-texto-suave">Ninguna.</li>
+  }
+</ul>
+
 <h2 class="mt-6 mb-2 text-lg font-medium">Importaciones con error</h2>
 <ul class="divide-y">
   @for (i of importaciones.data()?.results ?? []; track i.id) {

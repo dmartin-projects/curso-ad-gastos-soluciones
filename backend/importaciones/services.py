@@ -287,6 +287,21 @@ def rescatar_atascados(*, minutos: int = 60, horas_maximo: int = 6) -> int:
     return rescatadas
 
 
+def abandonar(imp: Importacion, *, quieta: timedelta) -> bool:
+    """Soporte: da por fallida una importación parada (`quieta` sin moverse), para poder deshacerla ya.
+
+    Una viva actualiza la fecha en cada paso (analizar, cada lote), así que no se corta una que avanza. Los lotes
+    que aún estén en la cola ven el estado error y no hacen nada."""
+    parada = Importacion.objects.filter(
+        pk=imp.pk,
+        estado__in=[E.PENDIENTE, E.ANALIZANDO, E.IMPORTANDO],
+        actualizado__lt=timezone.now() - quieta,
+    ).exists()
+    if parada:
+        fallar(imp.pk, "Soporte ha detenido la importación. Puedes deshacer y repetir.")
+    return parada
+
+
 # ── 4. Deshacer ──
 @transaction.atomic
 def deshacer(imp: Importacion) -> Importacion:
