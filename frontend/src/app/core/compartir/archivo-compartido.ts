@@ -21,7 +21,9 @@ export class ArchivoCompartido {
     if (!respuesta) return null;
     await cache.delete(CLAVE);
     const nombre = decodeURIComponent(respuesta.headers.get('X-Nombre') ?? 'ticket');
-    const archivo = new File([await respuesta.blob()], nombre, {
+    // Los bytes, no el Blob: un Blob de otro "realm" (el de la Response) dentro de File no siempre se copia como
+    // tal (en jsdom acaba siendo el texto "[object Blob]"); un ArrayBuffer vale en todos
+    const archivo = new File([await respuesta.arrayBuffer()], nombre, {
       type: respuesta.headers.get('Content-Type') ?? '',
     });
     this.pendiente.set(archivo);

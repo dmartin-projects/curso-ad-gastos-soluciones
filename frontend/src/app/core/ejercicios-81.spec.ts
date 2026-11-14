@@ -94,7 +94,8 @@ describe('Ejercicio 1: el archivo compartido se recoge una sola vez', () => {
     vi.stubGlobal('caches', { open: async () => cache });
     guardado.set(
       '/compartido/ticket',
-      // (texto, no Blob: en jsdom un Blob dentro de Response se convierte en "[object Blob]")
+      // (texto, no Blob: en jsdom un Blob dentro de Response se convierte en "[object Blob]"; el servicio lee los
+      // bytes con arrayBuffer(), así que el tamaño es el de verdad)
       new Response('%PDF-1.7', {
         headers: {
           'Content-Type': 'application/pdf',
