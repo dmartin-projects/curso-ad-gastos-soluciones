@@ -22,12 +22,11 @@ test('superar un presupuesto avisa en tiempo real y pinta la barra en rojo', asy
   await entrar(page);
   await page.goto('/hogares/1/presupuestos');
   await expect(page.getByRole('heading', { name: /Presupuestos de/ })).toBeVisible();
-  // Al conectar el WebSocket se revalidan los datos del hogar y la pantalla se repinta: si eso pilla el
-  // desplegable abierto, se cierra. toPass() reintenta abrir y elegir hasta que sale.
-  await expect(async () => {
-    await page.getByRole('combobox', { name: 'Categoría' }).click();
-    await page.getByRole('option', { name: 'Restaurantes', exact: true }).click({ timeout: 2_000 });
-  }).toPass({ timeout: 20_000 });
+  // mat-select no se abre sin opciones: hasta que llegan las categorías está desactivado (presupuestos.ts)
+  const categoria = page.getByRole('combobox', { name: 'Categoría' });
+  await expect(categoria).toBeEnabled();
+  await categoria.click();
+  await page.getByRole('option', { name: 'Restaurantes', exact: true }).click();
   await page.getByLabel('Límite (€)').fill(limite);
   await page.getByRole('button', { name: 'Añadir' }).click();
   await expect(page.getByText(new RegExp(`/ ${limite},00 €`))).toBeVisible();

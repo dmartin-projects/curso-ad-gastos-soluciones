@@ -1,6 +1,6 @@
 import { DatePipe, DecimalPipe } from '@angular/common';
 import { Component, computed, inject, input, signal } from '@angular/core';
-import { form, FormField, FormRoot, min, required } from '@angular/forms/signals';
+import { disabled, form, FormField, FormRoot, min, required } from '@angular/forms/signals';
 import { MatButtonModule } from '@angular/material/button';
 import { MatCardModule } from '@angular/material/card';
 import { MatFormFieldModule } from '@angular/material/form-field';
@@ -64,6 +64,9 @@ export default class Presupuestos {
   protected readonly f = form(
     this.modelo,
     (r) => {
+      // Sin categorías todavía, mat-select ni se abre (no tiene opciones) y un clic se pierde: desactivado hasta
+      // que lleguen, para que se vea que aún no está listo
+      disabled(r.categoria, { when: () => !this.categorias.isSuccess() });
       required(r.categoria);
       required(r.importe);
       min(r.importe, 1);
