@@ -14,7 +14,7 @@ test('crear un gasto y encontrarlo con la búsqueda', async ({ page }) => {
   await dialogo.getByLabel('Concepto').fill('Cena cumpleaños');
   await dialogo.getByRole('combobox', { name: /Cuenta/ }).click();
   await page.getByRole('option', { name: 'Cuenta común' }).click();
-  await dialogo.getByRole('radio', { name: /Restaurantes/ }).click();
+  await dialogo.getByRole('button', { name: /Restaurantes/ }).click();
   await dialogo.getByRole('button', { name: 'Guardar' }).click();
   await expect(dialogo).toBeHidden();
 

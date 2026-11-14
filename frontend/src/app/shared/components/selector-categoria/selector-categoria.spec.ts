@@ -32,10 +32,12 @@ describe('SelectorCategoria como control de Signal Forms', () => {
     botones()[1].click();
     await fixture.whenStable();
     expect(fixture.componentInstance.modelo().categoria).toBe(2);
-    expect(botones()[1].getAttribute('aria-checked')).toBe('true');
+    expect(botones()[1].getAttribute('aria-pressed')).toBe('true');
     expect(fixture.componentInstance.f.categoria().touched()).toBe(true);
 
     botones()[1].click();
+    await fixture.whenStable();
     expect(fixture.componentInstance.modelo().categoria).toBeNull();
+    expect(botones()[1].getAttribute('aria-pressed')).toBe('false');
   });
 });

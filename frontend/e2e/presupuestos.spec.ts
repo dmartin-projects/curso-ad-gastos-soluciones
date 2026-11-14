@@ -40,7 +40,7 @@ test('superar un presupuesto avisa en tiempo real y pinta la barra en rojo', asy
   await dialogo.getByLabel('Concepto').fill('Cena de aniversario');
   await dialogo.getByRole('combobox', { name: /Cuenta/ }).click();
   await page.getByRole('option', { name: 'Cuenta común' }).click();
-  await dialogo.getByRole('radio', { name: /Restaurantes/ }).click();
+  await dialogo.getByRole('button', { name: /Restaurantes/ }).click();
   await dialogo.getByRole('button', { name: 'Guardar' }).click();
 
   // por el WebSocket: Celery comprueba el presupuesto y la notificación llega sin recargar
