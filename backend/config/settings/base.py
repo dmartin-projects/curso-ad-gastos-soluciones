@@ -224,6 +224,7 @@ REST_FRAMEWORK = {
         "recuperar": "3/hour",
         "errores_cliente": "30/min",  # los informes de Angular (módulo 51)
         "subidas": "60/hour",
+        "informes": "10/hour",  # generar un informe bajo demanda (módulo 78)
         "baja": "30/hour",
     },
     "EXCEPTION_HANDLER": "core.api.exceptions.manejador_errores",

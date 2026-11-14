@@ -4,11 +4,14 @@ from django.http import FileResponse, Http404
 from drf_spectacular.utils import OpenApiResponse, extend_schema
 from rest_framework import status
 from rest_framework.decorators import action
+from rest_framework.exceptions import PermissionDenied
 from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from finanzas.api.views import DelHogarViewSet
+from hogares.models import Membresia
+from hogares.permissions import NIVEL
 from informes import services
 from informes.models import InformeMensual
 from informes.tasks import generar_informe
@@ -29,6 +32,11 @@ class InformeViewSet(DelHogarViewSet):
     def get_serializer_class(self):
         return GenerarInformeSerializer if self.action == "create" else InformeSerializer
 
+    def get_throttles(self):
+        # cada generación es un PDF de 1-2 s en el worker (y, con enviar, un email con adjunto a cada miembro)
+        self.throttle_scope = "informes" if self.action == "create" else None
+        return super().get_throttles()
+
     def get_object(self):
         periodo = self.kwargs["periodo"]
         try:
@@ -47,6 +55,8 @@ class InformeViewSet(DelHogarViewSet):
         """Genera (o regenera) un informe bajo demanda, en segundo plano."""
         entrada = self.get_serializer(data=request.data)
         entrada.is_valid(raise_exception=True)
+        if entrada.validated_data["enviar"] and NIVEL[self.membresia.rol] < NIVEL[Membresia.Rol.ADMIN]:
+            raise PermissionDenied("Solo un administrador del hogar puede enviarlo por email a todos los miembros.")
         mes, tipo = entrada.validated_data["mes"], entrada.validated_data["tipo"]
         generar_informe.delay(self.hogar.pk, mes.isoformat(), request.user.pk, entrada.validated_data["enviar"], tipo)
         periodo = f"{mes:%Y}" if tipo == InformeMensual.Tipo.ANUAL else f"{mes:%Y-%m}"

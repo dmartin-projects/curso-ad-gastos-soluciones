@@ -34,9 +34,12 @@
     <mat-checkbox [checked]="anual()" (change)="anual.set($event.checked)"
       >Del año completo</mat-checkbox
     >
-    <mat-checkbox [checked]="enviar()" (change)="enviar.set($event.checked)"
-      >Enviar también por email</mat-checkbox
-    >
+    <!-- enviarlo a todos los miembros es cosa de quien administra el hogar (la API responde 403 a los demás) -->
+    @if (store.esAdmin()) {
+      <mat-checkbox [checked]="enviar()" (change)="enviar.set($event.checked)"
+        >Enviar también por email</mat-checkbox
+      >
+    }
     <button mat-flat-button (click)="generar()" [disabled]="!mes()">Generar</button>
   </div>
 }

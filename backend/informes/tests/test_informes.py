@@ -186,3 +186,61 @@ def test_api_generar_listar_y_descargar(hogar_con_datos, cliente, django_capture
     assert lector.get(base + "2026-09/pdf/").status_code == 404
     assert lector.get(base + "2026-13/pdf/").status_code == 404
     assert cliente(roles["ajeno"]).get(base).status_code == 404
+
+
+def test_el_pdf_no_pide_nada_fuera_ni_al_disco(hogar_con_datos, monkeypatch):
+    """Una URL que acabara en el HTML o el CSS no sale del servidor (SSRF) ni lee sus archivos: solo data:."""
+    import urllib.request
+
+    hogar, _ = hogar_con_datos
+    pedidas = []
+    abrir = urllib.request.OpenerDirector.open
+
+    def registrar(self, peticion, *args, **kwargs):
+        url = getattr(peticion, "full_url", peticion)
+        if not url.startswith("data:"):
+            pedidas.append(url)
+        return abrir(self, peticion, *args, **kwargs)
+
+    monkeypatch.setattr(urllib.request.OpenerDirector, "open", registrar)
+    html = (
+        '<link rel="stylesheet" href="http://169.254.169.254/latest/meta-data/x.css">'
+        '<img src="file:///etc/hostname"><img src="data:image/gif;base64,R0lGODlhAQABAAAAACw=">'
+    )
+    monkeypatch.setattr(services, "render_to_string", lambda *a, **k: html)
+
+    assert services.pdf(hogar, OCT).startswith(b"%PDF-")
+    assert pedidas == []
+
+
+def test_si_la_transaccion_falla_el_pdf_ya_subido_se_borra(hogar_con_datos, mocker):
+    """El archivo se sube antes de la transacción (con S3 es red); si esta no se confirma, no queda huérfano."""
+    hogar, _ = hogar_con_datos
+    storage = InformeMensual._meta.get_field("archivo").storage
+    subida = mocker.spy(storage, "save")
+    mocker.patch.object(InformeMensual, "save", side_effect=RuntimeError("la base de datos se cae"))
+
+    with pytest.raises(RuntimeError):
+        services.generar(hogar.pk, OCT, enviar=False)
+
+    assert subida.call_count == 1 and not storage.exists(subida.spy_return)
+
+
+def test_api_enviar_solo_admin_y_con_limite(hogar_con_datos, cliente, monkeypatch):
+    """Cada generación es un PDF en el worker; con enviar, un email con adjunto a cada miembro."""
+    from django.core.cache import cache
+    from rest_framework.throttling import ScopedRateThrottle
+
+    hogar, roles = hogar_con_datos
+    base = f"/api/v1/hogares/{hogar.pk}/informes/"
+    encolados = []
+    monkeypatch.setattr("informes.api.views.generar_informe.delay", lambda *a: encolados.append(a))
+    assert cliente(roles["miembro"]).post(base, {"mes": "2026-10", "enviar": True}).status_code == 403
+    assert cliente(roles["admin"]).post(base, {"mes": "2026-10", "enviar": True}).status_code == 202
+
+    cache.clear()
+    monkeypatch.setattr(
+        ScopedRateThrottle, "THROTTLE_RATES", {**ScopedRateThrottle.THROTTLE_RATES, "informes": "2/hour"}
+    )
+    codigos = [cliente(roles["miembro"]).post(base, {"mes": "2026-10"}).status_code for _ in range(3)]
+    assert codigos == [202, 202, 429] and len(encolados) == 3
