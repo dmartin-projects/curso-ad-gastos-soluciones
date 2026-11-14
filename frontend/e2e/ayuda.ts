@@ -32,7 +32,11 @@ export function vigilarConsola(page: Page) {
   const errores: string[] = [];
   page.on('pageerror', (e) => errores.push(e.message));
   page.on('console', (m) => {
-    if (m.type() === 'error' && !m.text().includes('401')) errores.push(m.text());
+    // Solo ese 401 (comprobado: Chromium lo escribe con la URL del recurso en location()). Otro 401 a mitad del
+    // recorrido, o un mensaje que contenga "401", sí cuenta
+    const refreshSinCookie =
+      m.location().url.endsWith('/auth/refresh/') && m.text().includes('status of 401');
+    if (m.type() === 'error' && !refreshSinCookie) errores.push(m.text());
   });
   return () => expect(errores, errores.join('\n')).toEqual([]);
 }
