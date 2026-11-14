@@ -292,14 +292,16 @@ def abandonar(imp: Importacion, *, quieta: timedelta) -> bool:
 
     Una viva actualiza la fecha en cada paso (analizar, cada lote), así que no se corta una que avanza. Los lotes
     que aún estén en la cola ven el estado error y no hacen nada."""
-    parada = Importacion.objects.filter(
-        pk=imp.pk,
-        estado__in=[E.PENDIENTE, E.ANALIZANDO, E.IMPORTANDO],
-        actualizado__lt=timezone.now() - quieta,
-    ).exists()
-    if parada:
-        fallar(imp.pk, "Soporte ha detenido la importación. Puedes deshacer y repetir.")
-    return parada
+    ahora = timezone.now()
+    with transaction.atomic():
+        paradas = Importacion.objects.filter(
+            pk=imp.pk, estado__in=[E.PENDIENTE, E.ANALIZANDO, E.IMPORTANDO], actualizado__lt=ahora - quieta
+        ).update(
+            estado=E.ERROR, error="Soporte ha detenido la importación. Puedes deshacer y repetir.", terminado_en=ahora
+        )
+        if paradas:
+            _avisar(importacion_terminada, imp.pk)
+    return bool(paradas)
 
 
 # ── 4. Deshacer ──
