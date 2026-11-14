@@ -1,5 +1,5 @@
 from django.contrib.auth import get_user_model
-from django.db import transaction
+from django.db import IntegrityError, transaction
 
 from .signals import sesiones_revocadas
 from .tasks import enviar_email_completar_registro, enviar_email_cuenta_existente, enviar_email_recuperacion
@@ -24,7 +24,11 @@ def solicitar_registro(email: str, **datos) -> None:
     if usuario is None:
         usuario = Usuario(email=email, is_active=False, **datos)
         usuario.set_unusable_password()  # nadie puede entrar hasta completar el registro
-        usuario.save()
+        try:
+            with transaction.atomic():  # savepoint: dos registros del mismo email a la vez, uno choca con la unique
+                usuario.save()
+        except IntegrityError:  # el otro llegó antes: como si ya estuviera, la misma respuesta (y no un 500)
+            usuario = Usuario.objects.get(email__iexact=email)
     if registro_pendiente(usuario):  # nuevo, o registrado antes sin completar: el mismo correo
         _enviar(enviar_email_completar_registro, usuario)
     elif usuario.is_active:  # ya tiene cuenta: se lo decimos a él, no a quien rellena el formulario

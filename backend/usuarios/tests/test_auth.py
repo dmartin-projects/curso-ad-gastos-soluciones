@@ -60,6 +60,24 @@ def test_registro_completar_login_refresh_logout(registrar):
     assert c.post(A + "refresh/").status_code == 401
 
 
+def test_dos_registros_simultaneos_del_mismo_email(registrar, monkeypatch):
+    """El segundo mira, no lo encuentra (el primero aún no ha guardado) y choca con la unique al guardar: la misma
+    respuesta que un registro pendiente, no un 500 en un endpoint público."""
+    registrar("luis@example.com")
+    filtrar = Usuario.objects.filter
+    vistas = []
+
+    def aun_no_estaba(*args, **kwargs):  # la primera búsqueda, como si el otro registro no hubiera guardado
+        vistas.append(kwargs)
+        return Usuario.objects.none() if len(vistas) == 1 else filtrar(*args, **kwargs)
+
+    monkeypatch.setattr(Usuario.objects, "filter", aun_no_estaba)
+    r = registrar("luis@example.com")
+    assert r.status_code == 202
+    assert Usuario.objects.filter(email__iexact="luis@example.com").count() == 1
+    assert [m.subject for m in mail.outbox] == ["Completa tu registro", "Completa tu registro"]
+
+
 def test_registro_misma_respuesta_para_email_nuevo_pendiente_o_con_cuenta(registrar):
     from conftest import UsuarioFactory
 
