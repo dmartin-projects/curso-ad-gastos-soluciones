@@ -5,7 +5,7 @@ from celery import Task, shared_task
 from core.circuito import CircuitoAbierto
 
 from . import services
-from .ia import ErrorRespuestaIA, ErrorTransitorioIA
+from .ia import ErrorConfiguracionIA, ErrorRespuestaIA, ErrorTransitorioIA
 from .models import Ticket
 
 logger = logging.getLogger(__name__)
@@ -39,6 +39,9 @@ def procesar_ticket(self, ticket_id: int) -> str:
         # la IA ha respondido algo inservible: reintentar no lo arreglará → el usuario lo completa a mano
         services.marcar_error(ticket_id, str(e), estado=Ticket.Estado.REVISAR)
         return Ticket.Estado.REVISAR
+    except ErrorConfiguracionIA:  # todos los tickets fallarían: a `error`, reprocesable, con un mensaje neutro
+        services.marcar_error(ticket_id, "El servicio de IA no está disponible. Podrás reprocesarlo más tarde.")
+        return Ticket.Estado.ERROR
     return ticket.estado
 
 

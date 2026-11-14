@@ -8,6 +8,7 @@ IA_BASE_URL, IA_MODELO e IA_API_KEY. El resto del proyecto solo conoce `extraer_
 import base64
 import functools
 import json
+import logging
 from decimal import ROUND_HALF_UP, Decimal
 
 import httpx
@@ -27,6 +28,14 @@ class ErrorTransitorioIA(ErrorIA):
 
 class ErrorRespuestaIA(ErrorIA):
     """La IA respondió, pero algo no cuadra (JSON inválido, datos imposibles, 4xx): reintentar no ayuda."""
+
+
+class ErrorConfiguracionIA(ErrorIA):
+    """401/403/404: la clave, la URL o el modelo están mal configurados. No es cosa del ticket (todos fallarían):
+    el ticket va a `error` (se puede reprocesar cuando se arregle) y queda en el log como error, para la alerta."""
+
+
+logger = logging.getLogger(__name__)
 
 
 # Solo cuenta lo transitorio: un ErrorRespuestaIA (un ticket que el modelo no entiende) es culpa del ticket
@@ -169,8 +178,14 @@ class ClienteIA:
             raise ErrorTransitorioIA(f"Error de red: {e.__class__.__name__}") from e
         if r.status_code == 429 or r.status_code >= 500:
             raise ErrorTransitorioIA(f"HTTP {r.status_code}")
-        if r.is_error:  # 400/401/403/404: petición o configuración incorrectas
-            raise ErrorRespuestaIA(f"HTTP {r.status_code}: {r.text[:300]}")
+        # El cuerpo del error, al log y no al ticket: el usuario lo vería (TicketSerializer.error), y algunos
+        # proveedores ponen ahí parte de la clave enmascarada, el proyecto o el modelo
+        if r.status_code in (401, 403, 404):
+            logger.error("IA mal configurada (HTTP %s): %s", r.status_code, r.text[:300])
+            raise ErrorConfiguracionIA(f"HTTP {r.status_code}")
+        if r.is_error:  # un 400: la petición no le vale (un JSON Schema que no admite, por ejemplo)
+            logger.warning("La IA rechaza la petición (HTTP %s): %s", r.status_code, r.text[:300])
+            raise ErrorRespuestaIA(f"HTTP {r.status_code}")
         try:
             respuesta = r.json()
             contenido = json.loads(respuesta["choices"][0]["message"]["content"])

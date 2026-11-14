@@ -7,7 +7,7 @@ import pytest
 from django.core.cache import cache
 
 from core.circuito import CircuitBreaker, CircuitoAbierto
-from tickets.ia import ClienteIA, ErrorRespuestaIA, ErrorTransitorioIA, breaker_ia
+from tickets.ia import ClienteIA, ErrorConfiguracionIA, ErrorRespuestaIA, ErrorTransitorioIA, breaker_ia
 
 from .conftest import URL_IA, datos_ia, respuesta_ia
 
@@ -53,7 +53,8 @@ def test_normaliza_lo_que_devuelve_la_ia(cliente, respx_mock):
         (httpx.Response(429), ErrorTransitorioIA),
         (httpx.Response(503), ErrorTransitorioIA),
         (httpx.ConnectTimeout("lento"), ErrorTransitorioIA),
-        (httpx.Response(401, json={"error": "clave"}), ErrorRespuestaIA),
+        (httpx.Response(401, json={"error": "clave"}), ErrorConfiguracionIA),
+        (httpx.Response(400, json={"error": "schema"}), ErrorRespuestaIA),
         (httpx.Response(200, json={"choices": [{"message": {"content": "no es json"}}]}), ErrorRespuestaIA),
         (respuesta_ia(datos_ia(total=-3)), ErrorRespuestaIA),  # el total no puede ser negativo
         (respuesta_ia(datos_ia(confianza=7)), ErrorRespuestaIA),
