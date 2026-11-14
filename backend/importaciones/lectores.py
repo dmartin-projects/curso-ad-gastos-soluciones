@@ -128,6 +128,8 @@ def _columnas(cabecera: list[str]) -> dict[str, int] | None:
 
 
 def _decodificar(contenido: bytes) -> str:
+    if contenido.startswith((b"\xff\xfe", b"\xfe\xff")):  # UTF-16 con BOM: Excel ("Texto Unicode") y algún banco
+        return contenido.decode("utf-16")
     for codificacion in ("utf-8-sig", "cp1252"):  # cp1252 descodifica casi todo: va la última
         try:
             return contenido.decode(codificacion)

@@ -8,9 +8,10 @@ from collections import defaultdict
 from datetime import timedelta
 
 from django.conf import settings
-from django.db import transaction
+from django.db import connection, transaction
 from django.db.models import F
 from django.utils import timezone
+from django.utils.translation import gettext_lazy as _
 
 from finanzas.models import Movimiento
 from finanzas.normalizacion import normalizar
@@ -134,7 +135,10 @@ def _emparejar(movimientos: list[Movimiento], fecha, margen) -> Movimiento | Non
 @transaction.atomic
 def confirmar(imp: Importacion, *, separar: list[int] = ()) -> Importacion:
     """`separar`: filas marcadas para conciliar que el usuario quiere importar como movimientos nuevos."""
-    imp = Importacion.objects.select_for_update().get(pk=imp.pk)
+    # .first() y no .get(): la tarea de caducidad (ejercicio 4) puede haberla borrado desde que la view la leyó
+    imp = Importacion.objects.select_for_update().filter(pk=imp.pk).first()
+    if imp is None:
+        raise EstadoNoPermitido(_("La vista previa ha caducado: vuelve a subir el extracto."))
     if imp.estado != E.VISTA_PREVIA:
         raise EstadoNoPermitido()
     if separar:
@@ -151,7 +155,12 @@ def confirmar(imp: Importacion, *, separar: list[int] = ()) -> Importacion:
 
 @transaction.atomic
 def importar_lote(importacion_id: int, ids: list[int]) -> dict:
-    imp = Importacion.objects.select_related("hogar").get(pk=importacion_id)
+    # FOR KEY SHARE hasta el commit del lote: deshacer (FOR UPDATE) espera a que termine, y borra también lo que
+    # este lote crea; sin él, deshacer podía acabar antes y dejar movimientos de una importación ya "deshecha". Los
+    # lotes no se esperan entre sí: el UPDATE de procesadas de abajo (FOR NO KEY UPDATE) no choca con KEY SHARE
+    with connection.cursor() as c:
+        c.execute("SELECT 1 FROM importaciones_importacion WHERE id = %s FOR KEY SHARE", [importacion_id])
+    imp = Importacion.objects.select_related("hogar").get(pk=importacion_id)  # el estado, después del bloqueo
     if imp.estado != E.IMPORTANDO:
         return {"omitido": True}
     # FOR UPDATE: una entrega duplicada del mismo lote espera aquí y después ya no encuentra filas pendientes
@@ -218,7 +227,7 @@ def importar_lote(importacion_id: int, ids: list[int]) -> dict:
     Movimiento.objects.filter(pk__in=[f.coincide_con_id for f in conciliadas]).update(version=F("version") + 1)
     FilaImportacion.objects.bulk_update(filas, ["accion", "movimiento"])
     Importacion.objects.filter(pk=importacion_id).update(
-        procesadas=F("procesadas") + len(ids),
+        procesadas=F("procesadas") + len(filas),  # las de esta ejecución: una entrega duplicada no suma otra vez
         actualizado=timezone.now(),  # para rescatar_atascados: este lote está vivo
         creados=F("creados") + len(nuevas),
         conciliados=F("conciliados") + len(conciliadas),

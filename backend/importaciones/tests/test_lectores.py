@@ -36,6 +36,12 @@ def test_csv_con_cabecera_desplazada_y_windows_1252():
     assert lectura.filas[1].concepto == "NÓMINA OCTUBRE ACME SL"
 
 
+def test_csv_en_utf16_con_bom():
+    """Excel ("Texto Unicode") y algún banco exportan UTF-16 con BOM: bytes nulos, pero texto."""
+    lectura = leer(CSV_BANCO_A.decode("cp1252").encode("utf-16"), "csv")
+    assert len(lectura.filas) == 5 and lectura.filas[1].concepto == "NÓMINA OCTUBRE ACME SL"
+
+
 def test_csv_con_cargo_y_abono_en_columnas_separadas():
     lectura = leer(CSV_BANCO_B, "csv")
     assert [f.importe for f in lectura.filas] == [Decimal("-1.50"), Decimal("25.00"), Decimal("-1234.56")]

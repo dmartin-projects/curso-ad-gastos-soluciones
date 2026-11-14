@@ -11,6 +11,7 @@ from openpyxl import Workbook
 from conftest import CategoriaFactory, HogarFactory
 from finanzas.models import Movimiento
 from importaciones import services
+from importaciones.exceptions import EstadoNoPermitido
 from importaciones.models import FilaImportacion, Importacion, PerfilBanco
 from importaciones.tasks import caducar_vistas_previas
 
@@ -206,6 +207,15 @@ def test_caducar_borra_vistas_previas_abandonadas_con_su_archivo(escenario, subi
     assert not default_storage.exists(archivo)
     assert Importacion.objects.filter(pk__in=[reciente.pk, completada_vieja.pk]).count() == 2
     assert not Movimiento.objects.exists()
+
+
+def test_confirmar_una_vista_previa_que_acaba_de_caducar_es_409_y_no_500(escenario, subir):
+    """La tarea de caducidad la borra entre el get_object() de la view y el select_for_update de confirmar."""
+    hogar, roles, cuenta = escenario
+    imp = Importacion.objects.get(pk=subir(hogar, roles["miembro"], cuenta).data["id"])
+    Importacion.objects.filter(pk=imp.pk).delete()  # caducada por la tarea, después de que la view la leyera
+    with pytest.raises(EstadoNoPermitido, match="ha caducado"):
+        services.confirmar(imp)
 
 
 def test_caducar_esta_en_beat(settings):

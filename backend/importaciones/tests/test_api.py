@@ -156,6 +156,8 @@ def test_archivo_binario_se_rechaza_y_csv_ilegible_acaba_en_error(escenario, sub
     r = subir(hogar, roles["miembro"], cuenta, b"PK\x03\x04\x00\x00", "extracto.xlsx")
     assert Importacion.objects.get(pk=r.data["id"]).error.startswith("No se puede abrir el Excel")
 
+    # Un CSV en UTF-16 lleva bytes nulos, pero con su BOM es texto: se acepta
+    assert subir(hogar, roles["miembro"], cuenta, "Fecha;Concepto;Importe\n".encode("utf-16")).status_code == 202
     r = subir(hogar, roles["miembro"], cuenta, b"nombre;edad\nana;30\n")
 
     imp = Importacion.objects.get(pk=r.data["id"])
@@ -171,6 +173,7 @@ def test_una_entrega_duplicada_de_un_lote_no_crea_nada(escenario, subir, cliente
     assert services.importar_lote(imp.pk, ids)["creados"] == 5
     assert services.importar_lote(imp.pk, ids)["creados"] == 0
     assert Movimiento.objects.count() == 5
+    assert Importacion.objects.get(pk=imp.pk).procesadas == 5  # la segunda entrega no las vuelve a contar
 
 
 def test_confirmar_dos_veces_es_409(escenario, subir, cliente, en_commit):
