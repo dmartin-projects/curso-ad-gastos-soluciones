@@ -239,7 +239,7 @@ def test_refresh_con_un_jti_que_la_bd_no_acepta_es_401():
 
     # un byte nulo en el jti: se rechaza al verificar la firma, antes de llegar a PostgreSQL (500)
     falso = jwt.encode(
-        {"token_type": "refresh", "exp": int(time.time()) + 60, "jti": "a\x00b"}, "una-clave-ajena-de-32-bytes!!"
+        {"token_type": "refresh", "exp": int(time.time()) + 60, "jti": "a\x00b"}, "una-clave-ajena-de-mas-de-32-bytes!!"
     )
     c = APIClient()
     c.cookies["refresh"] = falso
