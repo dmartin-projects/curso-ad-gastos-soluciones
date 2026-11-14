@@ -190,6 +190,19 @@ def test_reprocesar_un_ticket_con_error(escenario, cliente, respx_mock, django_c
     assert registro.cambios["estado"] == ["error", "pendiente"]  # auditado, como desde el backoffice
 
 
+def test_reprocesar_no_duplica_un_gasto_ya_revisado(escenario, subir, cliente, respx_mock):
+    """El ticket sigue en `revisar`, pero alguien ya corrigió su gasto desde movimientos: reprocesarlo dejaría ese
+    gasto suelto y crearía otro. Un 409, y el gasto, intacto."""
+    hogar, roles, cuenta, _ = escenario
+    respx_mock.post(URL_IA).mock(return_value=respuesta_ia(datos_ia(confianza=0.5)))
+    ticket = Ticket.objects.get(pk=subir(hogar, roles["miembro"], cuenta).data["id"])
+    assert ticket.estado == E.REVISAR
+    Movimiento.objects.filter(pk=ticket.movimiento_id).update(revisado=True)
+    r = cliente(roles["miembro"]).post(url(hogar, f"{ticket.pk}/reprocesar/"), {})
+    assert r.status_code == 409 and "revisado" in str(r.json())
+    assert Movimiento.objects.filter(cuenta=cuenta).count() == 1
+
+
 def test_una_entrega_duplicada_de_la_tarea_no_crea_otro_gasto(escenario, subir, respx_mock):
     hogar, roles, cuenta, _ = escenario
     respx_mock.post(URL_IA).mock(return_value=respuesta_ia(datos_ia()))

@@ -23,7 +23,7 @@ class TareaTicket(Task):
     bind=True,
     acks_late=True,  # si el worker muere a mitad, RabbitMQ entrega el mensaje a otro (por eso es idempotente)
     autoretry_for=(ErrorTransitorioIA, CircuitoAbierto),
-    retry_backoff=30,  # 30 s, 60 s, 120 s… (con jitter) hasta retry_backoff_max
+    retry_backoff=30,  # topes de 30 s, 60 s, 120 s… hasta retry_backoff_max; con jitter, entre 0 y el tope
     retry_backoff_max=900,
     retry_jitter=True,
     max_retries=5,

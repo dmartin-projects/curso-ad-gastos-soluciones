@@ -15,6 +15,7 @@ from django.db import transaction
 from django.db.models import F
 from django.forms.models import model_to_dict
 from django.utils import timezone
+from django.utils.translation import gettext_lazy as _
 
 from core.auditoria import registrar
 from core.models import RegistroAuditoria
@@ -275,8 +276,11 @@ def reprocesar(ticket: Ticket, *, repetir_ocr: bool = False) -> Ticket:
     ticket = Ticket.objects.select_for_update().get(pk=ticket.pk)
     if ticket.estado not in (E.REVISAR, E.ERROR):
         raise EstadoNoPermitido()
-    if ticket.movimiento is not None and not ticket.movimiento.revisado:
-        ticket.movimiento.delete()  # el gasto propuesto se descarta; uno ya revisado no se toca
+    if ticket.movimiento is not None and ticket.movimiento.revisado:
+        # Alguien ya lo corrigió (desde la lista de movimientos): reprocesar crearía OTRO gasto al lado del bueno
+        raise EstadoNoPermitido(_("Su gasto ya está revisado: corrígelo desde los movimientos."))
+    if ticket.movimiento is not None:
+        ticket.movimiento.delete()  # el gasto propuesto (sin revisar) se descarta: el nuevo procesado lo sustituye
     ticket.movimiento = None
     ticket.lineas.all().delete()
     ticket.estado, ticket.intentos, ticket.error = E.PENDIENTE, 0, ""
