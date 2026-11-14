@@ -2572,6 +2572,31 @@ paths:
               schema:
                 $ref: '#/components/schemas/Movimiento'
           description: ''
+  /api/v1/hogares/{hogar_pk}/movimientos/exportaciones/:
+    post:
+      operationId: hogares_movimientos_exportaciones_create
+      description: |-
+        POST …/movimientos/exportaciones/?<los filtros del listado>: el .xlsx se genera en un worker y llega una
+        notificación con el enlace. POST y no GET: tiene efecto (una tarea y un archivo), y lleva su throttle.
+      parameters:
+      - in: path
+        name: hogar_pk
+        schema:
+          type: string
+          pattern: ^\d+$
+        required: true
+      tags:
+      - hogares
+      security:
+      - jwtAuth: []
+      - cookieAuth: []
+      responses:
+        '202':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ExportacionEncolada'
+          description: ''
   /api/v1/hogares/{hogar_pk}/movimientos/exportaciones/{archivo}/:
     get:
       operationId: hogares_movimientos_exportaciones_retrieve
@@ -2601,17 +2626,9 @@ paths:
   /api/v1/hogares/{hogar_pk}/movimientos/exportar/:
     get:
       operationId: hogares_movimientos_exportar_retrieve
-      description: 'Base de los recursos anidados en /hogares/{h}/…: permisos por
-        rol, contexto y hogar automáticos.'
+      description: 'El CSV, en streaming. Un GET que solo lee: el .xlsx, que se genera
+        aparte, es un POST (exportar_xlsx).'
       parameters:
-      - in: query
-        name: formato
-        schema:
-          type: string
-          enum:
-          - csv
-          - xlsx
-        description: csv (defecto) o xlsx
       - in: path
         name: hogar_pk
         schema:
@@ -2629,12 +2646,6 @@ paths:
             text/csv:
               schema:
                 type: string
-          description: ''
-        '202':
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ExportacionEncolada'
           description: ''
   /api/v1/hogares/{hogar_pk}/movimientos/recategorizar/:
     post:

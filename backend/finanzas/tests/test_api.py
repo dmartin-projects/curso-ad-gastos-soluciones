@@ -337,3 +337,38 @@ def test_crear_un_presupuesto_devuelve_lo_gastado(cliente, escenario):
     )
     assert r.status_code == 201
     assert (r.json()["mes"], r.json()["gastado"], r.json()["porcentaje"]) == ("2026-10-01", "-25.00", 25)
+
+
+def test_borrar_una_categoria_es_del_administrador_y_queda_en_la_auditoria(cliente, escenario):
+    """Borrar una raíz borra sus hijas y sus presupuestos (CASCADE): como borrar un presupuesto, solo admin."""
+    hogar, roles, _, comida, _ = escenario
+    Presupuesto.objects.create(hogar=hogar, categoria=comida, mes=date(2026, 10, 1), importe=Decimal("300"))
+    assert cliente(roles["miembro"]).delete(f"{url(hogar, 'categorias')}{comida.pk}/").status_code == 403
+    assert Presupuesto.objects.filter(categoria=comida).exists()
+    assert cliente(roles["admin"]).delete(f"{url(hogar, 'categorias')}{comida.pk}/").status_code == 204
+    assert RegistroAuditoria.objects.filter(accion="borrar", object_id=str(comida.pk), usuario=roles["admin"]).exists()
+
+
+def test_la_fecha_futura_es_la_del_hogar_y_no_la_del_servidor(cliente, escenario):
+    """El 29 de octubre a las 23:30 en Madrid ya es 30 en Auckland: allí, un gasto del 30 no es futuro."""
+    import time_machine
+
+    hogar, roles, cuenta, *_ = escenario
+    hogar.zona_horaria = "Pacific/Auckland"
+    hogar.save()
+    cuerpo = {"fecha": "2026-10-30", "importe": "-3", "concepto": "Café", "cuenta": cuenta.pk}
+    with time_machine.travel("2026-10-29 22:30+00:00", tick=False):  # 23:30 en Madrid; 11:30 del 30 en Auckland
+        assert cliente(roles["miembro"]).post(url(hogar), cuerpo).status_code == 201
+        hogar.zona_horaria = "America/Mexico_City"  # allí aún es el 29 por la tarde: el 30 es futuro
+        hogar.save()
+        r = cliente(roles["miembro"]).post(url(hogar), cuerpo)
+        assert r.status_code == 400 and "fecha" in r.json()["errors"]
+
+
+def test_ordenar_por_importe_desempata_por_id(cliente, escenario):
+    """Diez suscripciones de 13 €: sin desempate, con paginación por número, una saldría en dos páginas o en ninguna."""
+    hogar, roles, cuenta, *_ = escenario
+    ids = [MovimientoFactory(cuenta=cuenta, importe=Decimal("-13.00")).pk for _ in range(10)]
+    r = cliente(roles["lector"]).get(url(hogar), {"ordering": "importe", "page_size": 4}).json()
+    vistos = [m["id"] for m in r["results"]]
+    assert vistos == sorted(ids, reverse=True)[:4]  # el desempate: -id, como el orden por defecto

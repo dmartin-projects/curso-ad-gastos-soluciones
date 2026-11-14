@@ -74,7 +74,7 @@ def test_exportar_xlsx(cliente, escenario, django_capture_on_commit_callbacks):
     c = cliente(roles["lector"])
 
     with django_capture_on_commit_callbacks(execute=True):  # la tarea (eager) y la notificación
-        r = c.get(f"{url(hogar)}exportar/", {"formato": "xlsx", "tipo": "gasto", "search": "cafe"})
+        r = c.post(f"{url(hogar)}exportaciones/?tipo=gasto&search=cafe")  # los filtros, los del listado
     assert r.status_code == 202 and r.json() == {"estado": "generando"}
 
     aviso = Notificacion.objects.get(usuario=roles["lector"], tipo="exportacion_lista")
@@ -103,7 +103,7 @@ def test_exportar_xlsx_sin_formulas(cliente, escenario, django_capture_on_commit
     MovimientoFactory(cuenta=cuenta, concepto=concepto, importe=Decimal("-12.50"), etiquetas=["@casa"])
     c = cliente(roles["lector"])
     with django_capture_on_commit_callbacks(execute=True):
-        c.get(f"{url(hogar)}exportar/", {"formato": "xlsx"})
+        c.post(f"{url(hogar)}exportaciones/")
     aviso = Notificacion.objects.get(usuario=roles["lector"], tipo="exportacion_lista")
     r = c.get(f"{url(hogar)}exportaciones/{aviso.datos['archivo']}/")
     concepto_, importe, *_, etiquetas = load_workbook(BytesIO(b"".join(r.streaming_content))).active[2][1:]
@@ -115,10 +115,26 @@ def test_exportar_xlsx_sin_formulas(cliente, escenario, django_capture_on_commit
 def test_exportar_valida_antes_de_encolar(cliente, escenario):
     hogar, roles, _, _ = escenario
     c = cliente(roles["lector"])
-    assert c.get(f"{url(hogar)}exportar/", {"formato": "pdf"}).status_code == 400
     cuenta_ajena = CuentaFactory()
-    r = c.get(f"{url(hogar)}exportar/", {"formato": "xlsx", "cuenta": cuenta_ajena.pk})
+    r = c.post(f"{url(hogar)}exportaciones/?cuenta={cuenta_ajena.pk}")
     assert r.status_code == 400  # no llega al worker
+
+
+def test_exportar_xlsx_es_un_post_con_su_limite(cliente, escenario, monkeypatch):
+    """Crea una tarea y un archivo: POST, no GET (recargar una URL no encola trabajo), y con el throttle de las
+    subidas. El GET de exportar/ es solo el CSV."""
+    from django.core.cache import cache
+    from rest_framework.throttling import ScopedRateThrottle
+
+    hogar, roles, _, _ = escenario
+    c = cliente(roles["lector"])
+    assert c.get(f"{url(hogar)}exportar/", {"formato": "xlsx"})["Content-Type"].startswith("text/csv")
+    cache.clear()
+    monkeypatch.setattr(
+        ScopedRateThrottle, "THROTTLE_RATES", {**ScopedRateThrottle.THROTTLE_RATES, "subidas": "2/hour"}
+    )
+    codigos = [c.post(f"{url(hogar)}exportaciones/").status_code for _ in range(3)]
+    assert codigos == [202, 202, 429]
 
 
 # ── 4. Matriz de permisos de cuentas y presupuestos ──

@@ -31,7 +31,7 @@ from finanzas.tasks import exportar_movimientos_xlsx
 from hogares.models import Membresia
 from hogares.permissions import HogarDesdeUrlMixin, RolEnHogar
 
-from .filters import MovimientoFilter
+from .filters import MovimientoFilter, OrdenConDesempate
 from .serializers import (
     CategoriaSerializer,
     CuentaSerializer,
@@ -96,6 +96,14 @@ class CategoriaViewSet(DelHogarViewSet):
     modelo = Categoria
     serializer_class = CategoriaSerializer
     pagination_class = None
+    # Borrar una raíz borra sus hijas y sus presupuestos (CASCADE) y deja sin categoría sus movimientos: como borrar
+    # un presupuesto, cosa del administrador. Crear, renombrar y reordenar, cualquier miembro
+    roles_por_accion = {"destroy": Membresia.Rol.ADMIN}
+
+    @transaction.atomic
+    def perform_destroy(self, instance):
+        registrar(instance, RegistroAuditoria.Accion.BORRAR, self.request.user)
+        instance.delete()
 
     # La regla de los dos niveles se comprueba LEYENDO (validate: el padre es raíz, la que se cuelga no tiene hijas).
     # Dos peticiones a la vez la cumplirían cada una con lo que leyó (A cuelga X de Y; B, Y de Z) y entre las dos
@@ -139,12 +147,22 @@ class MovimientoViewSet(DelHogarViewSet):
     modelo = Movimiento
     serializer_class = MovimientoSerializer
     filterset_class = MovimientoFilter
-    filter_backends = [DjangoFilterBackend, filters.UnaccentedSearchFilter, filters.OrderingFilter]
+    filter_backends = [DjangoFilterBackend, filters.UnaccentedSearchFilter, OrdenConDesempate]
     search_fields = ["concepto", "comercio__nombre", "notas"]  # "cafe" encuentra "Café" (unaccent, módulo 37)
     ordering_fields = ["fecha", "importe", "concepto"]
     ordering = ["-fecha", "-id"]
     pagination_class = PaginacionCursor
-    roles_por_accion = {"destroy": Membresia.Rol.ADMIN, "recategorizar": Membresia.Rol.MIEMBRO}
+    # exportar_xlsx es un POST (crea un archivo), pero lee: basta con ver los movimientos
+    roles_por_accion = {
+        "destroy": Membresia.Rol.ADMIN,
+        "recategorizar": Membresia.Rol.MIEMBRO,
+        "exportar_xlsx": Membresia.Rol.LECTOR,
+    }
+
+    def initial(self, request, *args, **kwargs):
+        # Cada .xlsx es trabajo en la cola y un archivo en el bucket: con su límite, como las subidas
+        self.throttle_scope = "subidas" if self.action == "exportar_xlsx" else None
+        super().initial(request, *args, **kwargs)
 
     def get_queryset(self):
         qs = super().get_queryset().con_detalle()
@@ -256,25 +274,11 @@ class MovimientoViewSet(DelHogarViewSet):
         registrar(copia, RegistroAuditoria.Accion.CREAR, request.user)
         return Response(self.get_serializer(self.get_queryset().get(pk=copia.pk)).data, status=status.HTTP_201_CREATED)
 
-    @extend_schema(
-        parameters=[OpenApiParameter("formato", str, enum=["csv", "xlsx"], description="csv (defecto) o xlsx")],
-        responses={
-            (200, "text/csv"): str,
-            202: inline_serializer("ExportacionEncolada", {"estado": serializers.CharField()}),
-        },
-    )
+    @extend_schema(responses={(200, "text/csv"): str})
     @action(detail=False, methods=["get"])
     def exportar(self, request, *args, **kwargs):
-        formato = request.query_params.get("formato", "csv")
-        if formato not in ("csv", "xlsx"):
-            raise serializers.ValidationError({"formato": "Usa csv o xlsx."})
-        qs = self.filter_queryset(self.get_queryset())  # valida los filtros YA: un 400 aquí, no un fallo en el worker
-        if formato == "xlsx":
-            params = {k: v for k, v in request.query_params.lists() if k != "formato"}
-            hogar_id, usuario_id = self.hogar.pk, request.user.pk
-            transaction.on_commit(lambda: exportar_movimientos_xlsx.delay(hogar_id, usuario_id, params))
-            return Response({"estado": "generando"}, status=status.HTTP_202_ACCEPTED)
-
+        """El CSV, en streaming. Un GET que solo lee: el .xlsx, que se genera aparte, es un POST (exportar_xlsx)."""
+        qs = self.filter_queryset(self.get_queryset())
         qs = qs.values_list("fecha", "concepto", "importe", "cuenta__nombre", "categoria__nombre", "etiquetas")
 
         class Eco:
@@ -297,6 +301,20 @@ class MovimientoViewSet(DelHogarViewSet):
         respuesta["Content-Disposition"] = f'attachment; filename="movimientos-{self.hogar.pk}.csv"'
         respuesta["X-Accel-Buffering"] = "no"  # y que el proxy no lo acumule tampoco (módulo 65)
         return respuesta
+
+    @extend_schema(
+        request=None,
+        responses={202: inline_serializer("ExportacionEncolada", {"estado": serializers.CharField()})},
+    )
+    @action(detail=False, methods=["post"], url_path="exportaciones")
+    def exportar_xlsx(self, request, *args, **kwargs):
+        """POST …/movimientos/exportaciones/?<los filtros del listado>: el .xlsx se genera en un worker y llega una
+        notificación con el enlace. POST y no GET: tiene efecto (una tarea y un archivo), y lleva su throttle."""
+        self.filter_queryset(self.get_queryset())  # valida los filtros YA: un 400 aquí, no un fallo en el worker
+        params = dict(request.query_params.lists())
+        hogar_id, usuario_id = self.hogar.pk, request.user.pk
+        transaction.on_commit(lambda: exportar_movimientos_xlsx.delay(hogar_id, usuario_id, params))
+        return Response({"estado": "generando"}, status=status.HTTP_202_ACCEPTED)
 
     @extend_schema(
         responses={

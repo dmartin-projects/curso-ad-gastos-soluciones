@@ -1,5 +1,6 @@
 import re
 from decimal import Decimal
+from zoneinfo import ZoneInfo
 
 from django.utils import timezone
 from rest_framework import serializers
@@ -120,7 +121,9 @@ class MovimientoSerializer(DelHogarMixin, serializers.ModelSerializer):
         return valor
 
     def validate_fecha(self, valor):
-        if valor > timezone.localdate():
+        # "Hoy" es el del hogar (su zona horaria, RNF7), no el del servidor: en Auckland ya es mañana
+        hogar = self.context.get("hogar")
+        if valor > timezone.localdate(timezone=ZoneInfo(hogar.zona_horaria) if hogar else None):
             raise serializers.ValidationError("La fecha no puede ser futura.")
         return valor
 

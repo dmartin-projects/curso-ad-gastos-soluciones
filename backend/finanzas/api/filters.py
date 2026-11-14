@@ -1,5 +1,6 @@
 import django_filters
 from django.db.models import Q
+from rest_framework.filters import OrderingFilter
 
 from finanzas.models import Categoria, Cuenta, Movimiento
 
@@ -10,6 +11,18 @@ def _del_hogar(modelo):
         return modelo.objects.filter(hogar=vista.hogar) if vista and not vista.es_esquema() else modelo.objects.none()
 
     return queryset
+
+
+class OrdenConDesempate(OrderingFilter):
+    """El orden que pida el cliente y, al final, siempre -id. Con ?ordering=importe y diez suscripciones de 13 €,
+    PostgreSQL no garantiza el orden entre empates: con la paginación por número, una fila saldría en dos páginas o
+    en ninguna. La misma idea que el keyset del cursor (módulo 37)."""
+
+    def get_ordering(self, request, queryset, view):
+        orden = super().get_ordering(request, queryset, view)
+        if orden and not any(c.lstrip("-") in ("id", "pk") for c in orden):
+            orden = [*orden, "-id"]
+        return orden
 
 
 class MovimientoFilter(django_filters.FilterSet):

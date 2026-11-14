@@ -975,6 +975,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/hogares/{hogar_pk}/movimientos/exportaciones/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * @description POST …/movimientos/exportaciones/?<los filtros del listado>: el .xlsx se genera en un worker y llega una
+         *     notificación con el enlace. POST y no GET: tiene efecto (una tarea y un archivo), y lleva su throttle.
+         */
+        post: operations["hogares_movimientos_exportaciones_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/hogares/{hogar_pk}/movimientos/exportaciones/{archivo}/": {
         parameters: {
             query?: never;
@@ -999,7 +1019,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** @description Base de los recursos anidados en /hogares/{h}/…: permisos por rol, contexto y hogar automáticos. */
+        /** @description El CSV, en streaming. Un GET que solo lee: el .xlsx, que se genera aparte, es un POST (exportar_xlsx). */
         get: operations["hogares_movimientos_exportar_retrieve"];
         put?: never;
         post?: never;
@@ -4433,6 +4453,27 @@ export interface operations {
             };
         };
     };
+    hogares_movimientos_exportaciones_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                hogar_pk: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExportacionEncolada"];
+                };
+            };
+        };
+    };
     hogares_movimientos_exportaciones_retrieve: {
         parameters: {
             query?: never;
@@ -4456,10 +4497,7 @@ export interface operations {
     };
     hogares_movimientos_exportar_retrieve: {
         parameters: {
-            query?: {
-                /** @description csv (defecto) o xlsx */
-                formato?: "csv" | "xlsx";
-            };
+            query?: never;
             header?: never;
             path: {
                 hogar_pk: string;
@@ -4474,14 +4512,6 @@ export interface operations {
                 };
                 content: {
                     "text/csv": string;
-                };
-            };
-            202: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ExportacionEncolada"];
                 };
             };
         };
