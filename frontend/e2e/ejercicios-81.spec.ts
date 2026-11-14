@@ -48,7 +48,7 @@ test.describe('Módulo 81: ejercicios', () => {
     await boton.click(); // claro
     await boton.click(); // oscuro
     await expect(boton).toHaveAccessibleName('Tema: oscuro. Cambiar');
-    expect(await esquema()).toBe('dark');
+    await expect.poll(esquema).toBe('dark');
     expect(await fondo()).not.toBe(claro); // Material cambia de verdad (light-dark())
     await sinViolaciones(page); // el contraste también en oscuro
 
@@ -56,9 +56,13 @@ test.describe('Módulo 81: ejercicios', () => {
     await expect(page.getByRole('button', { name: /^Tema:/ })).toHaveAccessibleName(
       'Tema: oscuro. Cambiar',
     );
-    expect(await esquema()).toBe('dark');
+    await expect.poll(esquema).toBe('dark');
     await page.getByRole('button', { name: /^Tema:/ }).click(); // vuelta a "sistema"
-    expect(await esquema()).toBe('light dark');
+    // el estilo lo pone un effect, después del clic: se espera a que se vea, no se lee al instante
+    await expect(page.getByRole('button', { name: /^Tema:/ })).toHaveAccessibleName(
+      'Tema: del sistema. Cambiar',
+    );
+    await expect.poll(esquema).toBe('light dark');
   });
 
   test('soporte recategoriza en bloque los movimientos sin categoría de un hogar', async ({

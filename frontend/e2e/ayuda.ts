@@ -47,6 +47,9 @@ export function vigilarConsola(page: Page) {
  * axe detecta en torno a un tercio de los problemas reales.
  */
 export async function sinViolaciones(page: Page) {
+  // Antes, que acaben las animaciones: un diálogo a medio aparecer (opacidad < 1) da falsos fallos de contraste
+  // (allSettled: una animación cancelada rechaza su `finished` con AbortError, y también vale)
+  await page.evaluate(() => Promise.allSettled(document.getAnimations().map((a) => a.finished)));
   const { violations } = await new AxeBuilder({ page })
     .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
     .analyze();
