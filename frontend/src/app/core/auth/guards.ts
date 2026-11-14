@@ -7,8 +7,12 @@ import { AuthStore } from './auth-store';
 /** canMatch (no canActivate): sin sesión, ni siquiera se descarga el código de la zona privada (módulo 50). */
 export const conSesion: CanMatchFn = (_ruta, segmentos) => {
   if (inject(AuthStore).autenticado()) return true;
-  const destino = '/' + segmentos.map((s) => s.path).join('/');
-  return inject(Router).createUrlTree([RUTA_LOGIN], {
+  const router = inject(Router);
+  // La URL entera, con su ?mes=… (un enlace de notificación lo trae): los segmentos solo tienen la ruta
+  const destino =
+    router.currentNavigation()?.extractedUrl.toString() ??
+    '/' + segmentos.map((s) => s.path).join('/');
+  return router.createUrlTree([RUTA_LOGIN], {
     queryParams: destino !== '/' ? { volver: destino } : {},
   });
 };
