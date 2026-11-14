@@ -55,11 +55,16 @@ export default class RevisarTicket {
     queryKey: clavesTickets.detalle(this.hogarId(), this.ticketId()),
     queryFn: () => lastValueFrom(this.api.detalle(this.hogarId(), this.ticketId())),
   }));
-  /** URL firmada y temporal (S3/R2): se pide aparte y se considera fresca 4 minutos (caduca en 5). */
+  /**
+   * URL firmada y temporal (S3/R2): se pide aparte, y se renueva cada 4 minutos (caduca en 5) aunque la pantalla
+   * siga abierta: staleTime solo la marcaría como antigua, y el enlace "Abrir el PDF" pulsado a los 6 minutos
+   * llevaría a una URL caducada (un 403 del S3).
+   */
   protected readonly imagen = injectQuery(() => ({
     queryKey: ['hogar', this.hogarId(), 'tickets', this.ticketId(), 'archivo'],
     queryFn: () => lastValueFrom(this.api.urlArchivo(this.hogarId(), this.ticketId())),
     staleTime: 4 * 60_000,
+    refetchInterval: 4 * 60_000,
   }));
   private readonly categorias = injectQuery(() =>
     opcionesCategorias(this.hogaresApi, this.hogarId()),
