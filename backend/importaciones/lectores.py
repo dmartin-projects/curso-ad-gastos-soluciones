@@ -9,9 +9,11 @@ import csv
 import io
 import re
 import unicodedata
+import zipfile
 from dataclasses import dataclass, field
 from datetime import date, datetime
 from decimal import Decimal, InvalidOperation
+from itertools import islice
 
 import pypdfium2 as pdfium
 from openpyxl import load_workbook
@@ -213,16 +215,37 @@ def _texto(valor) -> str:
     return str(valor)
 
 
+# Un .xlsx es un ZIP de XML: el tamaño del archivo subido (IMPORTACION_TAMANO_MAXIMO) no dice cuánto ocupa dentro.
+# Unos KB de XML repetido se comprimen a casi nada (una "bomba ZIP"), y read_only no evita leer filas sin fin.
+# El XML lo lee defusedxml (openpyxl lo usa solo si está instalado): sin él, entidades externas y "billion laughs"
+MAX_DESCOMPRIMIDO = 50 * 1024 * 1024  # 50 MB de XML: un extracto de años cabe de sobra
+MAX_FILAS, MAX_COLUMNAS = 20_000, 30
+
+
+def _comprobar_zip(contenido: bytes) -> None:
+    try:
+        with zipfile.ZipFile(io.BytesIO(contenido)) as z:
+            descomprimido = sum(i.file_size for i in z.infolist())  # lo que dice la cabecera de cada entrada
+    except zipfile.BadZipFile as e:
+        raise ExtractoNoValido("No se puede abrir el Excel. Guárdalo como .xlsx o expórtalo en CSV.") from e
+    if descomprimido > MAX_DESCOMPRIMIDO:
+        raise ExtractoNoValido("El Excel es demasiado grande. Expórtalo en CSV o por periodos más cortos.")
+
+
 def leer_xlsx(contenido: bytes, perfil: Perfil | None = None) -> Lectura:
+    _comprobar_zip(contenido)
     try:
         # read_only: no carga el libro entero en memoria; data_only: el valor calculado, no la fórmula
         libro = load_workbook(io.BytesIO(contenido), read_only=True, data_only=True)
     except Exception as e:  # zip dañado, no es un xlsx, xls antiguo…  # noqa: BLE001
         raise ExtractoNoValido("No se puede abrir el Excel. Guárdalo como .xlsx o expórtalo en CSV.") from e
     try:
-        filas = [[_texto(c) for c in fila] for fila in libro.worksheets[0].iter_rows(values_only=True)]
+        hoja = libro.worksheets[0].iter_rows(max_col=MAX_COLUMNAS, values_only=True)
+        filas = [[_texto(c) for c in fila] for fila in islice(hoja, MAX_FILAS + 1)]
     finally:
         libro.close()
+    if len(filas) > MAX_FILAS:
+        raise ExtractoNoValido(f"El Excel tiene más de {MAX_FILAS} filas. Divídelo por periodos.")
     if perfil:
         return _leer_tabla(filas, perfil.filas_a_saltar, perfil.columnas, perfil.fecha)
     if not (encontrada := _buscar_cabecera(filas)):
