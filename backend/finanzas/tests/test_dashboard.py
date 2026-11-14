@@ -19,7 +19,7 @@ def datos(hogar_con_roles):
     comida = CategoriaFactory(hogar=hogar, nombre="Comida", color="#4caf50")
     fruta = CategoriaFactory(hogar=hogar, nombre="Fruta", padre=comida)
     ocio = CategoriaFactory(hogar=hogar, nombre="Ocio")
-    mercadona = Comercio.objects.create(nombre="Mercadona")
+    mercadona = Comercio.objects.create(hogar=hogar, nombre="Mercadona")
 
     def mov(dia, importe, categoria=None, mes=10, **extra):
         return MovimientoFactory(

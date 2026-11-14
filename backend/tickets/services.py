@@ -154,7 +154,7 @@ def aplicar(ticket_id: int, datos: dict) -> Ticket:
         )
         for i, linea in enumerate(datos["lineas"], start=1)
     )
-    comercio = reconocer_o_crear_comercio(datos["comercio"], datos.get("nif", ""))
+    comercio = reconocer_o_crear_comercio(ticket.hogar, datos["comercio"], datos.get("nif", ""))
     motivos = motivos_de_revision(datos)
 
     if datos["total"] is not None:  # sin total no se puede crear el gasto: el usuario lo completará
@@ -259,7 +259,7 @@ def confirmar(ticket: Ticket, *, datos: dict, usuario) -> Ticket:
             cuenta_id=ticket.cuenta_id,
             origen=Movimiento.Origen.TICKET,
             creado_por=usuario,
-            comercio=reconocer_comercio(datos["concepto"]),  # texto libre: solo reconocer, nunca dar de alta
+            comercio=reconocer_comercio(ticket.hogar, datos["concepto"]),  # texto libre: reconocer, nunca dar de alta
             **campos,
         )
         registrar(mov, RegistroAuditoria.Accion.CREAR, usuario)

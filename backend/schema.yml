@@ -321,8 +321,13 @@ paths:
   /api/v1/backoffice/comercios/:
     get:
       operationId: backoffice_comercios_list
-      description: Comercios (globales) con su uso, para detectar y fusionar duplicados.
+      description: 'Los comercios de los hogares con su uso, para detectar y fusionar
+        duplicados (dentro de un hogar: ?hogar=).'
       parameters:
+      - in: query
+        name: hogar
+        schema:
+          type: integer
       - name: ordering
         required: false
         in: query
@@ -362,7 +367,8 @@ paths:
   /api/v1/backoffice/comercios/fusionar/:
     post:
       operationId: backoffice_comercios_fusionar_create
-      description: Comercios (globales) con su uso, para detectar y fusionar duplicados.
+      description: 'Los comercios de los hogares con su uso, para detectar y fusionar
+        duplicados (dentro de un hogar: ?hogar=).'
       tags:
       - backoffice
       requestBody:
@@ -1051,41 +1057,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/TokenSuplantacion'
-          description: ''
-  /api/v1/comercios/:
-    get:
-      operationId: comercios_list
-      description: 'Autocompletado de comercios (global): /comercios/?search=merca'
-      parameters:
-      - name: page
-        required: false
-        in: query
-        description: Un número de página dentro del conjunto de resultados paginado.
-        schema:
-          type: integer
-      - name: page_size
-        required: false
-        in: query
-        description: Número de resultados a devolver por página.
-        schema:
-          type: integer
-      - name: search
-        required: false
-        in: query
-        description: Un término de búsqueda.
-        schema:
-          type: string
-      tags:
-      - comercios
-      security:
-      - jwtAuth: []
-      - cookieAuth: []
-      responses:
-        '200':
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/PaginatedComercioList'
           description: ''
   /api/v1/errores-cliente/:
     post:
@@ -3942,6 +3913,9 @@ components:
         id:
           type: integer
           readOnly: true
+        hogar:
+          type: integer
+          readOnly: true
         nombre:
           type: string
           readOnly: true
@@ -3960,6 +3934,7 @@ components:
           readOnly: true
       required:
       - categoria_sugerida
+      - hogar
       - id
       - nif
       - nombre
@@ -5068,35 +5043,6 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/Auditoria'
-        total_pages:
-          type: integer
-        page:
-          type: integer
-        page_size:
-          type: integer
-    PaginatedComercioList:
-      type: object
-      required:
-      - count
-      - results
-      properties:
-        count:
-          type: integer
-          example: 123
-        next:
-          type: string
-          nullable: true
-          format: uri
-          example: http://api.example.org/accounts/?page=4
-        previous:
-          type: string
-          nullable: true
-          format: uri
-          example: http://api.example.org/accounts/?page=2
-        results:
-          type: array
-          items:
-            $ref: '#/components/schemas/Comercio'
         total_pages:
           type: integer
         page:

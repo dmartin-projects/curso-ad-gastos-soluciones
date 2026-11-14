@@ -5,9 +5,10 @@ import pytest
 from django.contrib.postgres.search import TrigramSimilarity
 from django.db import IntegrityError, transaction
 
-from conftest import CategoriaFactory, CuentaFactory, MovimientoFactory, UsuarioFactory
+from conftest import CategoriaFactory, CuentaFactory, HogarFactory, MovimientoFactory, UsuarioFactory
 from finanzas.models import Categoria, Comercio, Movimiento, Presupuesto
 from finanzas.normalizacion import normalizar
+from finanzas.services.comercios import reconocer_comercio, reconocer_o_crear_comercio
 from hogares.services import crear_hogar
 
 pytestmark = pytest.mark.django_db
@@ -70,8 +71,9 @@ def test_queryset_del_mes_y_total():
 
 
 def test_busqueda_trigram_de_comercios():
+    hogar = HogarFactory()
     for n in ["Mercadona", "Carrefour Express", "Mercado de San Miguel"]:
-        Comercio.objects.create(nombre=n)
+        Comercio.objects.create(hogar=hogar, nombre=n)
     mejor = (
         Comercio.objects.annotate(sim=TrigramSimilarity("nombre_normalizado", normalizar("MERCADONA SA 0042")))
         .filter(sim__gt=0.3)
@@ -99,3 +101,13 @@ def test_adjunto_generico_y_auditoria():
     r = registrar(m, RegistroAuditoria.Accion.MODIFICAR, antes=antes)
     assert r.cambios == {"concepto": ["Cena", "Cena de cumpleaños"]}
     assert r.objeto == m
+
+
+def test_los_comercios_son_de_cada_hogar():
+    """Módulo 70: el hogar es el tenant. Lo que confirma un hogar (de un ticket: un nombre que lee la IA) ni se
+    reconoce en otro ni choca con el suyo."""
+    nuestro, otro = HogarFactory(), HogarFactory()
+    clinica = reconocer_o_crear_comercio(nuestro, "Clínica Dental Dra. Pérez")
+    assert reconocer_comercio(otro, "CLINICA DENTAL DRA PEREZ") is None
+    suya = reconocer_o_crear_comercio(otro, "Clínica Dental Dra. Pérez")  # el mismo nombre, otra fila
+    assert suya.pk != clinica.pk and reconocer_comercio(nuestro, "clinica dental") == clinica

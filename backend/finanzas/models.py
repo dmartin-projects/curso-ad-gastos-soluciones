@@ -61,15 +61,23 @@ class Categoria(ModeloConFechas):
 
 
 class Comercio(ModeloConFechas):
-    """Comercio global (compartido entre hogares), con nombre normalizado para reconocerlo."""
+    """Un comercio de UN hogar, con nombre normalizado para reconocerlo.
 
+    Del hogar, como todo lo demás (el hogar es el tenant, módulo 70): los nombres salen de los tickets (lo que lee la IA
+    de una foto) y de lo que confirma la persona, y en una tabla compartida el nombre de una clínica o de un autónomo
+    de un hogar aparecería en los movimientos de otro, y cualquiera podría sembrar los nombres que quisiera."""
+
+    hogar = models.ForeignKey(Hogar, on_delete=models.CASCADE, related_name="comercios")
     nombre = models.CharField(_("nombre"), max_length=120)
-    nombre_normalizado = models.CharField(max_length=120, unique=True, editable=False)
+    nombre_normalizado = models.CharField(max_length=120, editable=False)
     nif = models.CharField(_("NIF"), max_length=15, blank=True)
     categoria_sugerida = models.CharField(_("categoría sugerida"), max_length=60, blank=True)
 
     class Meta:
         verbose_name = _("comercio")
+        constraints = [
+            models.UniqueConstraint(fields=["hogar", "nombre_normalizado"], name="comercio_unico_por_hogar"),
+        ]
         indexes = [GinIndex(fields=["nombre_normalizado"], opclasses=["gin_trgm_ops"], name="comercio_trgm")]
 
     def save(self, *args, **kwargs):

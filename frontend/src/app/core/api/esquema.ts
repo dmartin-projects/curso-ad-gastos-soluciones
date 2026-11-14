@@ -195,7 +195,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** @description Comercios (globales) con su uso, para detectar y fusionar duplicados. */
+        /** @description Los comercios de los hogares con su uso, para detectar y fusionar duplicados (dentro de un hogar: ?hogar=). */
         get: operations["backoffice_comercios_list"];
         put?: never;
         post?: never;
@@ -214,7 +214,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** @description Comercios (globales) con su uso, para detectar y fusionar duplicados. */
+        /** @description Los comercios de los hogares con su uso, para detectar y fusionar duplicados (dentro de un hogar: ?hogar=). */
         post: operations["backoffice_comercios_fusionar_create"];
         delete?: never;
         options?: never;
@@ -522,23 +522,6 @@ export interface paths {
          *     Sin refresh token: cuando caduca, se acabó. No se puede suplantar a personal (escalada de privilegios).
          */
         post: operations["backoffice_usuarios_suplantar_create"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/comercios/": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** @description Autocompletado de comercios (global): /comercios/?search=merca */
-        get: operations["comercios_list"];
-        put?: never;
-        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -1459,6 +1442,7 @@ export interface components {
         };
         ComercioSoporte: {
             readonly id: number;
+            readonly hogar: number;
             readonly nombre: string;
             readonly nombre_normalizado: string;
             readonly nif: string;
@@ -1872,24 +1856,6 @@ export interface components {
              */
             previous?: string | null;
             results: components["schemas"]["Auditoria"][];
-            total_pages?: number;
-            page?: number;
-            page_size?: number;
-        };
-        PaginatedComercioList: {
-            /** @example 123 */
-            count: number;
-            /**
-             * Format: uri
-             * @example http://api.example.org/accounts/?page=4
-             */
-            next?: string | null;
-            /**
-             * Format: uri
-             * @example http://api.example.org/accounts/?page=2
-             */
-            previous?: string | null;
-            results: components["schemas"]["Comercio"][];
             total_pages?: number;
             page?: number;
             page_size?: number;
@@ -2753,6 +2719,7 @@ export interface operations {
     backoffice_comercios_list: {
         parameters: {
             query?: {
+                hogar?: number;
                 /** @description Qué campo usar para ordenar los resultados. */
                 ordering?: string;
                 /** @description Un número de página dentro del conjunto de resultados paginado. */
@@ -3322,32 +3289,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["TokenSuplantacion"];
-                };
-            };
-        };
-    };
-    comercios_list: {
-        parameters: {
-            query?: {
-                /** @description Un número de página dentro del conjunto de resultados paginado. */
-                page?: number;
-                /** @description Número de resultados a devolver por página. */
-                page_size?: number;
-                /** @description Un término de búsqueda. */
-                search?: string;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["PaginatedComercioList"];
                 };
             };
         };

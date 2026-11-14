@@ -11,7 +11,7 @@ from weasyprint import HTML
 
 from conftest import CategoriaFactory, CuentaFactory, HogarFactory, UsuarioFactory
 from finanzas.models import Comercio
-from finanzas.services.comercios import sugerir_categoria
+from finanzas.services.comercios import reconocer_comercio, reconocer_o_crear_comercio, sugerir_categoria
 from tickets import ocr
 from tickets.models import Ticket
 
@@ -47,7 +47,7 @@ def subir(cliente, django_capture_on_commit_callbacks):
 
 
 # ── 1. Aprender del usuario ──
-def test_confirmar_ensena_al_comercio_y_sirve_a_otros_hogares(escenario, subir, cliente, respx_mock):
+def test_confirmar_ensena_al_comercio_y_lo_aprendido_no_sale_del_hogar(escenario, subir, cliente, respx_mock):
     hogar, roles, cuenta, super_ = escenario
     # La IA propone una categoría que el hogar no tiene y duda: el usuario elige "Supermercado"
     respx_mock.post(URL_IA).mock(return_value=respuesta(datos_ia(confianza=0.5, categoria="Alimentación")))
@@ -57,13 +57,14 @@ def test_confirmar_ensena_al_comercio_y_sirve_a_otros_hogares(escenario, subir, 
         url(hogar, f"{ticket.pk}/confirmar/"),
         {"fecha": "2026-10-12", "total": "4.85", "concepto": "Mercadona", "categoria": super_.pk},
     )
-    mercadona = Comercio.objects.get(nombre="Mercadona")
+    mercadona = Comercio.objects.get(hogar=hogar, nombre="Mercadona")
     assert mercadona.categoria_sugerida == "Supermercado"
 
-    # Otro hogar, sin historial con Mercadona: lo aprendido gana a lo que diga la IA
+    # Otro hogar: los comercios son de cada hogar (módulo 70), y lo que aprendió este no le llega
     otro = HogarFactory()
-    suya = CategoriaFactory(hogar=otro, nombre="supermercado")  # sin distinguir mayúsculas
-    assert sugerir_categoria(otro, mercadona, "Otros") == suya
+    assert reconocer_comercio(otro, "Mercadona") is None
+    suyo = reconocer_o_crear_comercio(otro, "Mercadona")
+    assert suyo.pk != mercadona.pk and suyo.categoria_sugerida == ""
 
 
 def test_orden_historial_aprendida_ia(escenario):
@@ -72,11 +73,11 @@ def test_orden_historial_aprendida_ia(escenario):
     hogar, _, cuenta, super_ = escenario
     comida = CategoriaFactory(hogar=hogar, nombre="Comida")
     otros = CategoriaFactory(hogar=hogar, nombre="Otros")
-    lidl = Comercio.objects.create(nombre="Lidl", categoria_sugerida="Supermercado")
+    lidl = Comercio.objects.create(hogar=hogar, nombre="Lidl", categoria_sugerida="Supermercado")
     assert sugerir_categoria(hogar, lidl, "Otros") == super_  # 2º aprendida, antes que la IA
     MovimientoFactory(cuenta=cuenta, comercio=lidl, categoria=comida)
     assert sugerir_categoria(hogar, lidl, "Otros") == comida  # 1º el historial del hogar
-    sin_aprender = Comercio.objects.create(nombre="Bazar")
+    sin_aprender = Comercio.objects.create(hogar=hogar, nombre="Bazar")
     assert sugerir_categoria(hogar, sin_aprender, "Otros") == otros  # 3º la IA
 
 
@@ -84,7 +85,7 @@ def test_lo_aprendido_no_se_sobrescribe(escenario):
     from finanzas.services.comercios import aprender_categoria
 
     hogar, _, _, super_ = escenario
-    c = Comercio.objects.create(nombre="Lidl")
+    c = Comercio.objects.create(hogar=hogar, nombre="Lidl")
     assert aprender_categoria(c, super_) is True
     assert aprender_categoria(c, CategoriaFactory(hogar=hogar, nombre="Ocio")) is False
     c.refresh_from_db()

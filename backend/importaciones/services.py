@@ -192,7 +192,7 @@ def importar_lote(importacion_id: int, ids: list[int]) -> dict:
     def comercio_y_categoria(concepto):
         clave = normalizar(concepto)
         if clave not in clasificados:
-            comercio = reconocer_comercio(concepto)
+            comercio = reconocer_comercio(imp.hogar, concepto)
             clasificados[clave] = (comercio, sugerir_categoria(imp.hogar, comercio))
         return clasificados[clave]
 

@@ -196,7 +196,7 @@ class ComercioSoporteSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = Comercio
-        fields = ["id", "nombre", "nombre_normalizado", "nif", "categoria_sugerida", "num_movimientos"]
+        fields = ["id", "hogar", "nombre", "nombre_normalizado", "nif", "categoria_sugerida", "num_movimientos"]
         read_only_fields = fields
 
 

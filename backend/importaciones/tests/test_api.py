@@ -24,7 +24,7 @@ def test_flujo_completo_vista_previa_conciliacion_e_importacion(escenario, subir
     hogar, roles, cuenta = escenario
     settings.IMPORTACION_TAMANO_LOTE = 2  # 5 filas → 3 lotes en el chord
     luz = CategoriaFactory(hogar=hogar, nombre="Luz")
-    iberdrola = Comercio.objects.create(nombre="Iberdrola")
+    iberdrola = Comercio.objects.create(hogar=hogar, nombre="Iberdrola")
     MovimientoFactory(cuenta=cuenta, comercio=iberdrola, categoria=luz, fecha=date(2026, 9, 3))  # historial
     # el usuario ya apuntó a mano el gasto del súper (el día 2; el banco lo carga el día 1)
     a_mano = MovimientoFactory(cuenta=cuenta, fecha=date(2026, 10, 2), importe=Decimal("-45.30"), concepto="Súper")

@@ -9,7 +9,7 @@ from django.http import FileResponse, Http404, StreamingHttpResponse
 from django.utils import timezone
 from django_filters.rest_framework import DjangoFilterBackend
 from drf_spectacular.utils import OpenApiParameter, OpenApiResponse, extend_schema, inline_serializer
-from rest_framework import filters, mixins, serializers, status, viewsets
+from rest_framework import filters, serializers, status, viewsets
 from rest_framework.decorators import action
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
@@ -24,7 +24,7 @@ from core.models import RegistroAuditoria
 from core.streaming import en_asincrono
 from finanzas import dashboard, exportacion
 from finanzas.exceptions import CuentaConMovimientos
-from finanzas.models import Categoria, Comercio, Cuenta, Movimiento, Presupuesto
+from finanzas.models import Categoria, Cuenta, Movimiento, Presupuesto
 from finanzas.services.comercios import reconocer_comercio
 from finanzas.signals import movimientos_cambiados
 from finanzas.tasks import exportar_movimientos_xlsx
@@ -34,7 +34,6 @@ from hogares.permissions import HogarDesdeUrlMixin, RolEnHogar
 from .filters import MovimientoFilter
 from .serializers import (
     CategoriaSerializer,
-    ComercioSerializer,
     CuentaSerializer,
     DashboardSerializer,
     MesQuerySerializer,
@@ -210,7 +209,7 @@ class MovimientoViewSet(DelHogarViewSet):
 
     def _comercio(self, serializer):
         """Reconoce el comercio por similitud del concepto (índice trigram, módulos 72 y 74)."""
-        return reconocer_comercio(serializer.validated_data.get("concepto", ""))
+        return reconocer_comercio(self.hogar, serializer.validated_data.get("concepto", ""))
 
     @extend_schema(
         request=RecategorizarSerializer,
@@ -357,15 +356,6 @@ class PresupuestoViewSet(DelHogarViewSet):
     def _con_gastado(self, serializer):
         # La instancia recién guardada no lleva la anotación `gastado`: sin releerla, la response no lo incluiría
         serializer.instance = self.get_queryset().get(pk=serializer.instance.pk)
-
-
-class ComercioViewSet(mixins.ListModelMixin, viewsets.GenericViewSet):
-    """Autocompletado de comercios (global): /comercios/?search=merca"""
-
-    queryset = Comercio.objects.order_by("nombre")
-    serializer_class = ComercioSerializer
-    filter_backends = [filters.SearchFilter]
-    search_fields = ["nombre"]
 
 
 class DashboardView(HogarDesdeUrlMixin, APIView):

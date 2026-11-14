@@ -73,7 +73,7 @@ def test_validaciones_y_formato_de_error(cliente, escenario):
 
 def test_crear_reconoce_comercio_y_audita(cliente, escenario):
     hogar, roles, cuenta, *_ = escenario
-    Comercio.objects.create(nombre="Mercadona")
+    Comercio.objects.create(hogar=hogar, nombre="Mercadona")
     r = cliente(roles["miembro"]).post(
         url(hogar),
         {

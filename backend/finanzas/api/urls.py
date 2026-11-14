@@ -9,7 +9,6 @@ router.register(f"{H}/cuentas", views.CuentaViewSet, basename="cuenta")
 router.register(f"{H}/categorias", views.CategoriaViewSet, basename="categoria")
 router.register(f"{H}/movimientos", views.MovimientoViewSet, basename="movimiento")
 router.register(f"{H}/presupuestos", views.PresupuestoViewSet, basename="presupuesto")
-router.register("comercios", views.ComercioViewSet, basename="comercio")
 
 urlpatterns = router.urls + [
     path("hogares/<int:hogar_pk>/dashboard/", views.DashboardView.as_view(), name="dashboard"),

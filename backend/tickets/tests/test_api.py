@@ -62,7 +62,7 @@ def test_subir_procesa_el_ticket_y_crea_el_gasto(escenario, subir, respx_mock):
 def test_la_categoria_habitual_del_hogar_gana_a_la_de_la_ia(escenario, subir, respx_mock):
     hogar, roles, cuenta, _ = escenario
     comida = CategoriaFactory(hogar=hogar, nombre="Comida")
-    mercadona = Comercio.objects.create(nombre="MERCADONA S.A.")
+    mercadona = Comercio.objects.create(hogar=hogar, nombre="MERCADONA S.A.")
     MovimientoFactory.create_batch(2, cuenta=cuenta, comercio=mercadona, categoria=comida)
     respx_mock.post(URL_IA).mock(return_value=respuesta_ia(datos_ia()))
 
@@ -78,7 +78,7 @@ def test_a_igualdad_de_veces_la_categoria_sugerida_es_siempre_la_misma(escenario
 
     hogar, _, cuenta, _ = escenario
     antigua, nueva = CategoriaFactory(hogar=hogar, nombre="Comida"), CategoriaFactory(hogar=hogar, nombre="Hogar")
-    mercadona = Comercio.objects.create(nombre="Mercadona")
+    mercadona = Comercio.objects.create(hogar=hogar, nombre="Mercadona")
     MovimientoFactory(cuenta=cuenta, comercio=mercadona, categoria=nueva)
     MovimientoFactory(cuenta=cuenta, comercio=mercadona, categoria=antigua)
     assert sugerir_categoria(hogar, mercadona) == antigua  # empate a una: desempata el id, no el azar

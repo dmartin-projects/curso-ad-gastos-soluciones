@@ -64,10 +64,10 @@ def test_broker_caido_no_tumba_el_resumen(monkeypatch):
 def duplicados(db):
     hogar = HogarFactory()
     cuenta = CuentaFactory(hogar=hogar)
-    bueno = Comercio.objects.create(nombre="Mercadona")
+    bueno = Comercio.objects.create(hogar=hogar, nombre="Mercadona")
     malos = [
-        Comercio.objects.create(nombre="MERCADONA S.A. VALENCIA", nif="A46103834"),
-        Comercio.objects.create(nombre="Mercadona Online", categoria_sugerida="Supermercado"),
+        Comercio.objects.create(hogar=hogar, nombre="MERCADONA S.A. VALENCIA", nif="A46103834"),
+        Comercio.objects.create(hogar=hogar, nombre="Mercadona Online", categoria_sugerida="Supermercado"),
     ]
     for c in [bueno, *malos]:
         MovimientoFactory(cuenta=cuenta, comercio=c, fecha=date(2026, 10, 3), importe=Decimal("-10"))
@@ -102,6 +102,15 @@ def test_fusionar_es_todo_o_nada(cliente, duplicados):
     assert Comercio.objects.count() == 3 and Movimiento.objects.filter(comercio=malos[0]).exists()
     r = c.post(URL + "comercios/fusionar/", {"origen": [bueno.pk], "destino": bueno.pk})
     assert r.status_code == 400
+
+
+def test_no_se_fusionan_comercios_de_hogares_distintos(cliente, duplicados):
+    """Cada hogar tiene sus comercios (módulo 70): el Mercadona de otro hogar no es un duplicado del nuestro."""
+    _, bueno, _ = duplicados
+    suyo = Comercio.objects.create(hogar=HogarFactory(), nombre="Mercadona")
+    r = personal(cliente, "Soporte").post(URL + "comercios/fusionar/", {"origen": [suyo.pk], "destino": bueno.pk})
+    assert r.status_code == 400 and "mismo hogar" in str(r.data)
+    assert Comercio.objects.filter(pk=suyo.pk).exists()
 
 
 def test_fusionar_requiere_permisos(cliente, duplicados):

@@ -317,7 +317,7 @@ class MovimientoSoporteViewSet(viewsets.ReadOnlyModelViewSet):
 
 
 class ComercioSoporteViewSet(mixins.ListModelMixin, viewsets.GenericViewSet):
-    """Comercios (globales) con su uso, para detectar y fusionar duplicados."""
+    """Los comercios de los hogares con su uso, para detectar y fusionar duplicados (dentro de un hogar: ?hogar=)."""
 
     serializer_class = s.ComercioSoporteSerializer
     permission_classes = PERSONAL
@@ -326,7 +326,8 @@ class ComercioSoporteViewSet(mixins.ListModelMixin, viewsets.GenericViewSet):
         "fusionar": ["finanzas.change_comercio", "finanzas.delete_comercio", "finanzas.change_movimiento"],
     }
     search_fields = ["nombre", "nif"]
-    ordering = ["nombre"]
+    filterset_fields = ["hogar"]
+    ordering = ["hogar", "nombre"]
 
     def get_queryset(self):
         return Comercio.objects.annotate(num_movimientos=contar(Movimiento, "comercio"))

@@ -8,8 +8,9 @@ from ..normalizacion import normalizar
 SIMILITUD_MINIMA = 0.4
 
 
-def reconocer_comercio(texto: str) -> Comercio | None:
-    """El comercio conocido más parecido al texto ("MERCADONA S.A. 1234" → Mercadona), o None.
+def reconocer_comercio(hogar, texto: str) -> Comercio | None:
+    """El comercio del hogar más parecido al texto ("MERCADONA S.A. 1234" → Mercadona), o None. Solo los de ESE hogar:
+    los comercios son de cada hogar (módulo 70).
 
     El filtro `trigram_similar` (operador % de pg_trgm) es el que aprovecha el índice GIN del módulo 72;
     la anotación solo sirve para ordenar los candidatos.
@@ -18,7 +19,7 @@ def reconocer_comercio(texto: str) -> Comercio | None:
     if not normalizado:
         return None
     return (
-        Comercio.objects.filter(nombre_normalizado__trigram_similar=normalizado)
+        Comercio.objects.filter(hogar=hogar, nombre_normalizado__trigram_similar=normalizado)
         .annotate(sim=TrigramSimilarity("nombre_normalizado", normalizado))
         .filter(sim__gte=SIMILITUD_MINIMA)
         .order_by("-sim")
@@ -26,16 +27,16 @@ def reconocer_comercio(texto: str) -> Comercio | None:
     )
 
 
-def reconocer_o_crear_comercio(nombre: str, nif: str = "") -> Comercio | None:
+def reconocer_o_crear_comercio(hogar, nombre: str, nif: str = "") -> Comercio | None:
     if not normalizar(nombre):
         return None
-    if comercio := reconocer_comercio(nombre):
+    if comercio := reconocer_comercio(hogar, nombre):
         return comercio
     try:
         with transaction.atomic():  # savepoint: si otro proceso lo crea a la vez, la restricción única salta
-            return Comercio.objects.create(nombre=nombre.strip()[:120], nif=nif)
+            return Comercio.objects.create(hogar=hogar, nombre=nombre.strip()[:120], nif=nif)
     except IntegrityError:
-        return Comercio.objects.get(nombre_normalizado=normalizar(nombre))
+        return Comercio.objects.get(hogar=hogar, nombre_normalizado=normalizar(nombre))
 
 
 def sugerir_categoria(hogar, comercio: Comercio | None, nombre_sugerido: str = "") -> Categoria | None:

@@ -37,7 +37,7 @@ class Command(BaseCommand):
         hogar = crear_hogar(usuario=usuario, nombre="Casa demo")
         cuenta = Cuenta.objects.create(hogar=hogar, nombre="Cuenta común")
         categorias = {c.nombre: c for c in hogar.categorias.all()}
-        comercios = [(Comercio.objects.get_or_create(nombre=n)[0], cat, r) for n, cat, r in COMERCIOS]
+        comercios = [(Comercio.objects.get_or_create(hogar=hogar, nombre=n)[0], cat, r) for n, cat, r in COMERCIOS]
 
         hoy = date.today()
         nuevos = []
