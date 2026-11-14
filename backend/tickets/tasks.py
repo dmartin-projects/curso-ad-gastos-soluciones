@@ -40,3 +40,8 @@ def procesar_ticket(self, ticket_id: int) -> str:
         services.marcar_error(ticket_id, str(e), estado=Ticket.Estado.REVISAR)
         return Ticket.Estado.REVISAR
     return ticket.estado
+
+
+@shared_task(ignore_result=True)
+def rescatar_tickets_atascados() -> int:
+    return services.rescatar_atascados()

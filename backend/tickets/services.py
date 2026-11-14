@@ -69,7 +69,10 @@ def empezar(ticket_id: int) -> Ticket | None:
     Se admite `procesando` para que los reintentos de la tarea puedan continuar.
     """
     reclamado = Ticket.objects.filter(pk=ticket_id, estado__in=[E.PENDIENTE, E.PROCESANDO]).update(
-        estado=E.PROCESANDO, intentos=F("intentos") + 1, error=""
+        estado=E.PROCESANDO,
+        intentos=F("intentos") + 1,
+        error="",
+        actualizado=timezone.now(),  # update() no toca auto_now
     )
     return Ticket.objects.select_related("hogar").get(pk=ticket_id) if reclamado else None
 
@@ -189,6 +192,31 @@ def marcar_error(ticket_id: int, mensaje: str, estado: str = E.ERROR) -> None:
         )
         if actualizados:
             _terminado(Ticket.objects.get(pk=ticket_id))
+
+
+def rescatar_atascados(*, minutos: int = 60, max_intentos: int = 8) -> int:
+    """Los tickets que se han quedado en pendiente o procesando sin nadie que los procese.
+
+    Pasa si el broker no responde al encolar (el delay() va en on_commit, DESPUÉS del commit: el usuario ve un 500 y
+    el ticket queda guardado en pendiente, y volver a subirlo da "ya se subió") o si se pierde el mensaje. Con los
+    reintentos de procesar_ticket, un ticket vivo se reclama al menos cada 15 minutos (empezar actualiza la fecha):
+    una hora quieto es que nadie lo tiene. Se vuelve a encolar, y es seguro (empezar es idempotente). Si ya lleva
+    `max_intentos` entregas, algo en él tumba al worker (un poison message): a error, para que no dé vueltas."""
+    from .tasks import procesar_ticket
+
+    ahora = timezone.now()
+    atascados = Ticket.objects.filter(
+        estado__in=[E.PENDIENTE, E.PROCESANDO], actualizado__lt=ahora - timedelta(minutes=minutos)
+    )
+    rescatados = 0
+    for ticket_id, intentos in atascados.values_list("pk", "intentos"):
+        if intentos >= max_intentos:
+            marcar_error(ticket_id, "No se ha podido procesar el ticket. Puedes volver a intentarlo.")
+        else:
+            Ticket.objects.filter(pk=ticket_id).update(actualizado=ahora)  # que el siguiente barrido espere su turno
+            procesar_ticket.delay(ticket_id)
+        rescatados += 1
+    return rescatados
 
 
 # ── 3. Acciones del usuario ──

@@ -56,3 +56,8 @@ def lanzar_importacion(importacion_id: int, ids: list[int]) -> None:
 @shared_task(ignore_result=True)
 def caducar_vistas_previas() -> int:
     return services.caducar(dias=settings.IMPORTACION_DIAS_VISTA_PREVIA)
+
+
+@shared_task(ignore_result=True)
+def rescatar_importaciones_atascadas() -> int:
+    return services.rescatar_atascados()

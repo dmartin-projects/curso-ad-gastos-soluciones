@@ -171,6 +171,14 @@ CELERY_BEAT_SCHEDULE = {
         "task": "informes.tasks.generar_informes_anuales",
         "schedule": crontab(minute=0, hour=7, day_of_month=2, month_of_year=1),
     },
+    "rescatar-tickets-atascados": {  # módulo 74: lo que se quedó en pendiente o procesando sin nadie
+        "task": "tickets.tasks.rescatar_tickets_atascados",
+        "schedule": crontab(minute="*/15"),
+    },
+    "rescatar-importaciones-atascadas": {  # módulo 75: lo mismo con los extractos
+        "task": "importaciones.tasks.rescatar_importaciones_atascadas",
+        "schedule": crontab(minute="7-59/15"),
+    },
     "caducar-vistas-previas": {
         "task": "importaciones.tasks.caducar_vistas_previas",
         "schedule": crontab(minute=15, hour=4),

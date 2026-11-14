@@ -53,7 +53,8 @@ def subir(*, hogar, cuenta, archivo, formato: str, huella_archivo: str, usuario,
 
 # ── 2. Análisis: leer, normalizar y clasificar cada fila (sin crear ningún movimiento) ──
 def analizar(importacion_id: int) -> Importacion | None:
-    if not Importacion.objects.filter(pk=importacion_id, estado=E.PENDIENTE).update(estado=E.ANALIZANDO):
+    reclamar = Importacion.objects.filter(pk=importacion_id, estado=E.PENDIENTE)
+    if not reclamar.update(estado=E.ANALIZANDO, actualizado=timezone.now()):  # update() no toca auto_now
         return None  # entrega duplicada: otro worker ya lo está analizando
     imp = Importacion.objects.select_related("perfil").get(pk=importacion_id)
     try:
@@ -218,6 +219,7 @@ def importar_lote(importacion_id: int, ids: list[int]) -> dict:
     FilaImportacion.objects.bulk_update(filas, ["accion", "movimiento"])
     Importacion.objects.filter(pk=importacion_id).update(
         procesadas=F("procesadas") + len(ids),
+        actualizado=timezone.now(),  # para rescatar_atascados: este lote está vivo
         creados=F("creados") + len(nuevas),
         conciliados=F("conciliados") + len(conciliadas),
         duplicados=F("duplicados") + duplicadas,
@@ -253,6 +255,36 @@ def fallar(importacion_id: int, mensaje: str) -> None:
         ).update(estado=E.ERROR, error=mensaje[:1000], terminado_en=timezone.now())
         if actualizadas:
             _avisar(importacion_terminada, importacion_id)
+
+
+def rescatar_atascados(*, minutos: int = 60, horas_maximo: int = 6) -> int:
+    """Las importaciones en pendiente, analizando o importando sin nadie que las procese.
+
+    Tres caminos llevan ahí: el broker no responde al encolar (subir y confirmar encolan en on_commit); el worker
+    muere analizando (la segunda entrega encontraba "analizando" y no hacía nada: el acks_late quedaba anulado por el
+    propio reclamo), o falla el cierre del chord. Volver a lanzar es seguro: analizar crea las filas en la misma
+    transacción que cambia el estado (si se quedó en analizando, no hay filas), e importar_lote salta las filas que
+    ya tienen movimiento. Pasadas `horas_maximo` desde que se subió, a error: deshacer y repetir."""
+    from .tasks import analizar_importacion, lanzar_importacion
+
+    ahora = timezone.now()
+    atascadas = Importacion.objects.filter(
+        estado__in=[E.PENDIENTE, E.ANALIZANDO, E.IMPORTANDO], actualizado__lt=ahora - timedelta(minutes=minutos)
+    )
+    rescatadas = 0
+    for imp in atascadas:
+        rescatadas += 1
+        if imp.creado < ahora - timedelta(hours=horas_maximo):
+            fallar(imp.pk, "La importación se interrumpió. Puedes deshacer y repetir.")
+            continue
+        Importacion.objects.filter(pk=imp.pk).update(actualizado=ahora)  # que el siguiente barrido espere su turno
+        if imp.estado == E.IMPORTANDO:
+            pendientes = imp.filas.filter(movimiento__isnull=True).exclude(accion=A.DUPLICADA)
+            lanzar_importacion(imp.pk, list(pendientes.values_list("pk", flat=True)))
+        else:
+            Importacion.objects.filter(pk=imp.pk, estado=E.ANALIZANDO).update(estado=E.PENDIENTE)
+            analizar_importacion.delay(imp.pk)
+    return rescatadas
 
 
 # ── 4. Deshacer ──
