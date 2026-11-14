@@ -10,8 +10,10 @@ export class ImportacionesApi {
   private readonly api = inject(APP_CONFIG).apiUrl;
   private readonly base = (h: number) => `${this.api}/hogares/${h}/importaciones`;
 
-  listar(hogarId: number) {
-    return this.http.get<Pagina<Importacion>>(`${this.base(hogarId)}/`);
+  listar(hogarId: number, pagina: number) {
+    return this.http.get<Pagina<Importacion>>(`${this.base(hogarId)}/`, {
+      params: { page: pagina },
+    });
   }
 
   detalle(hogarId: number, id: number) {

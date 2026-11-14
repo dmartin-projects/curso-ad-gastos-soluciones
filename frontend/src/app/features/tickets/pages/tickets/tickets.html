@@ -48,3 +48,12 @@
     }
   }
 </ul>
+@if ((tickets.data()?.count ?? 0) > POR_PAGINA) {
+  <mat-paginator
+    [length]="tickets.data()?.count ?? 0"
+    [pageSize]="POR_PAGINA"
+    [pageIndex]="pagina() - 1"
+    (page)="pagina.set($event.pageIndex + 1)"
+    hidePageSize
+  />
+}

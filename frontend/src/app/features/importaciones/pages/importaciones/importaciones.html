@@ -68,3 +68,12 @@
     </li>
   }
 </ul>
+@if ((importaciones.data()?.count ?? 0) > POR_PAGINA) {
+  <mat-paginator
+    [length]="importaciones.data()?.count ?? 0"
+    [pageSize]="POR_PAGINA"
+    [pageIndex]="pagina() - 1"
+    (page)="pagina.set($event.pageIndex + 1)"
+    hidePageSize
+  />
+}

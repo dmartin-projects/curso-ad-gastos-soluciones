@@ -1,11 +1,20 @@
 import { DatePipe } from '@angular/common';
-import { Component, computed, DestroyRef, inject, input, signal } from '@angular/core';
+import {
+  Component,
+  computed,
+  DestroyRef,
+  inject,
+  input,
+  linkedSignal,
+  signal,
+} from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { MatButtonModule } from '@angular/material/button';
 import { MatChipsModule } from '@angular/material/chips';
 import { MatIconModule } from '@angular/material/icon';
+import { MatPaginatorModule } from '@angular/material/paginator';
 import { Router, RouterLink } from '@angular/router';
-import { injectQuery, QueryClient } from '@tanstack/angular-query-experimental';
+import { injectQuery, keepPreviousData, QueryClient } from '@tanstack/angular-query-experimental';
 import { lastValueFrom } from 'rxjs';
 
 import { Ticket } from '../../../../core/api/tipos';
@@ -29,6 +38,7 @@ import { TicketsApi } from '../../services/tickets-api';
     MatButtonModule,
     MatChipsModule,
     MatIconModule,
+    MatPaginatorModule,
     EstadoTicket,
     Importe,
     SubirTicket,
@@ -48,10 +58,14 @@ export default class Tickets {
   protected readonly hogarId = computed(() => this.store.activoId()!);
 
   protected readonly cuentas = injectQuery(() => opcionesCuentas(this.hogaresApi, this.hogarId()));
+  /** La API pagina de 20 en 20 (PaginacionEstandar): cambiar de filtro vuelve a la primera. */
+  protected readonly POR_PAGINA = 20;
+  protected readonly pagina = linkedSignal({ source: this.estado, computation: () => 1 });
   /** Se actualiza sola: el evento "tickets_cambiados" del socket invalida ['hogar', h, 'tickets'] (Sincronizacion). */
   protected readonly tickets = injectQuery(() => ({
-    queryKey: clavesTickets.lista(this.hogarId(), this.estado()),
-    queryFn: () => lastValueFrom(this.api.listar(this.hogarId(), this.estado())),
+    queryKey: clavesTickets.lista(this.hogarId(), this.estado(), this.pagina()),
+    queryFn: () => lastValueFrom(this.api.listar(this.hogarId(), this.estado(), this.pagina())),
+    placeholderData: keepPreviousData, // al cambiar de página, la anterior sigue a la vista hasta que llega
   }));
 
   protected comercio(t: Ticket) {

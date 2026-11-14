@@ -4,9 +4,14 @@ import { MatButtonModule } from '@angular/material/button';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
 import { MatIconModule } from '@angular/material/icon';
+import { MatPaginatorModule } from '@angular/material/paginator';
 import { MatProgressBarModule } from '@angular/material/progress-bar';
 import { Router, RouterLink } from '@angular/router';
-import { injectMutation, injectQuery } from '@tanstack/angular-query-experimental';
+import {
+  injectMutation,
+  injectQuery,
+  keepPreviousData,
+} from '@tanstack/angular-query-experimental';
 import { lastValueFrom } from 'rxjs';
 
 import { RUTA_HOGARES } from '../../../../core/config';
@@ -24,6 +29,7 @@ import { ImportacionesApi } from '../../services/importaciones-api';
     RouterLink,
     MatButtonModule,
     MatIconModule,
+    MatPaginatorModule,
     MatFormFieldModule,
     MatInputModule,
     MatProgressBarModule,
@@ -42,9 +48,13 @@ export default class Importaciones {
   protected readonly cuenta = linkedSignal<number | null>(
     () => this.cuentas.data()?.[0]?.id ?? null,
   );
+  /** La API pagina de 20 en 20 (PaginacionEstandar). */
+  protected readonly POR_PAGINA = 20;
+  protected readonly pagina = signal(1);
   protected readonly importaciones = injectQuery(() => ({
-    queryKey: ['hogar', this.hogarId(), 'importaciones', 'lista'],
-    queryFn: () => lastValueFrom(this.api.listar(this.hogarId())),
+    queryKey: ['hogar', this.hogarId(), 'importaciones', 'lista', this.pagina()],
+    queryFn: () => lastValueFrom(this.api.listar(this.hogarId(), this.pagina())),
+    placeholderData: keepPreviousData,
   }));
   protected readonly error = signal<string | null>(null);
 

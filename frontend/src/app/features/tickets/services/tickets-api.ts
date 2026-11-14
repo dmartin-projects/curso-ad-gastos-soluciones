@@ -12,9 +12,9 @@ export class TicketsApi {
   private readonly api = inject(APP_CONFIG).apiUrl;
   private readonly base = (h: number) => `${this.api}/hogares/${h}/tickets`;
 
-  listar(hogarId: number, estado?: string) {
+  listar(hogarId: number, estado: string | undefined, pagina: number) {
     return this.http.get<Pagina<Ticket>>(`${this.base(hogarId)}/`, {
-      params: estado ? { estado } : {},
+      params: { ...(estado ? { estado } : {}), page: pagina },
     });
   }
 
