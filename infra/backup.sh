@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # infra/backup.sh — cron diario en el servidor (módulo 67): copia de PostgreSQL a R2
 set -euo pipefail
+umask 077                                      # el volcado, solo legible por este usuario (en /tmp lo vería cualquiera)
 cd /opt/gastos
 FECHA=$(date +%F-%H%M)
 ARCHIVO="/tmp/gastos-${FECHA}.dump"
