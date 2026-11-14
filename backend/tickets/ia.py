@@ -29,7 +29,8 @@ class ErrorRespuestaIA(ErrorIA):
     """La IA respondió, pero algo no cuadra (JSON inválido, datos imposibles, 4xx): reintentar no ayuda."""
 
 
-breaker_ia = CircuitBreaker("ia", umbral=5, enfriamiento=120)
+# Solo cuenta lo transitorio: un ErrorRespuestaIA (un ticket que el modelo no entiende) es culpa del ticket
+breaker_ia = CircuitBreaker("ia", umbral=5, enfriamiento=120, cuentan=(ErrorTransitorioIA,))
 
 INSTRUCCIONES = """Extraes datos de tickets de compra (normalmente españoles) a partir del texto de un OCR,
 que puede tener errores de lectura. Reglas:

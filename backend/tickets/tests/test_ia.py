@@ -4,9 +4,10 @@ from decimal import Decimal
 
 import httpx
 import pytest
+from django.core.cache import cache
 
 from core.circuito import CircuitBreaker, CircuitoAbierto
-from tickets.ia import ClienteIA, ErrorRespuestaIA, ErrorTransitorioIA
+from tickets.ia import ClienteIA, ErrorRespuestaIA, ErrorTransitorioIA, breaker_ia
 
 from .conftest import URL_IA, datos_ia, respuesta_ia
 
@@ -142,3 +143,32 @@ def test_el_cliente_de_la_ia_se_reutiliza_en_el_proceso():
     with ClienteIA.desde_settings() as segundo:
         assert segundo is primero  # el mismo httpx.Client: sus conexiones abiertas se reutilizan
         assert not segundo._http.is_closed  # salir del with no cierra el del proceso
+
+
+def _lanza(error):
+    def funcion():
+        raise error
+
+    return funcion
+
+
+def test_circuit_breaker_no_cuenta_un_ticket_ilegible():
+    """La IA contesta, pero con algo que no vale (JSON roto, un 400 por la imagen): culpa del ticket, no del
+    proveedor. Cinco seguidos de un mismo usuario abrían el circuito para todos los hogares."""
+    breaker = CircuitBreaker("prueba-ilegible", umbral=3, enfriamiento=60, cuentan=(ErrorTransitorioIA,))
+    for _ in range(5):
+        with pytest.raises(ErrorRespuestaIA):
+            breaker.llamar(_lanza(ErrorRespuestaIA("La respuesta no contiene un JSON válido")))
+    assert not breaker.abierto
+    assert breaker_ia.cuentan == (ErrorTransitorioIA,)  # y el de la IA está configurado así
+
+
+def test_circuit_breaker_semiabierto_se_cierra_si_el_servicio_contesta_aunque_sea_mal():
+    breaker = CircuitBreaker("prueba-contesta", umbral=1, enfriamiento=60, cuentan=(ErrorTransitorioIA,))
+    with pytest.raises(ErrorTransitorioIA):
+        breaker.llamar(_lanza(ErrorTransitorioIA("503")))
+    assert breaker.abierto
+    cache.delete(breaker.clave_abierto)  # pasa el enfriamiento: semiabierto
+    with pytest.raises(ErrorRespuestaIA):
+        breaker.llamar(_lanza(ErrorRespuestaIA("JSON")))
+    assert not breaker.abierto and not cache.get(breaker.clave_por_probar)  # contestó: cerrado
