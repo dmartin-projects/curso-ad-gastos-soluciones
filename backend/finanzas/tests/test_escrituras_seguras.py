@@ -160,3 +160,23 @@ def test_recategorizar_tambien_sube_la_version(casa):
     assert r.status_code == 200
     # quien tenía la lista abierta con la versión 1 ya no pisa la categoría nueva
     assert ana.patch(detalle(mov), {"notas": "x"}, headers={"If-Match": '"1"'}).status_code == 412
+
+
+# ── Cuentas: dos peticiones con el mismo nombre a la vez ──
+@pytest.mark.parametrize("metodo", ["post", "patch"])
+def test_dos_cuentas_con_el_mismo_nombre_a_la_vez_dan_400_no_500(hogar_con_roles, cliente, monkeypatch, metodo):
+    # validate_nombre comprueba antes de guardar; la otra petición guarda "Común" justo después de esa comprobación
+    from finanzas.api.serializers import CuentaSerializer
+
+    hogar, roles = hogar_con_roles
+    otra = CuentaFactory(hogar=hogar, nombre="Ahorro")
+    monkeypatch.setattr(CuentaSerializer, "validate_nombre", lambda self, nombre: nombre)
+    CuentaFactory(hogar=hogar, nombre="Común")
+    admin = cliente(roles["admin"])
+    base = f"/api/v1/hogares/{hogar.pk}/cuentas/"
+    if metodo == "post":
+        r = admin.post(base, {"nombre": "Común"}, format="json")
+    else:
+        r = admin.patch(f"{base}{otra.pk}/", {"nombre": "Común"}, format="json")
+    assert r.status_code == 400
+    assert r.json()["errors"] == {"nombre": ["Ya hay una cuenta con ese nombre."]}

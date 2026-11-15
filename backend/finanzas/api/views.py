@@ -1,7 +1,7 @@
 import csv
 
 from django.core.files.storage import default_storage
-from django.db import transaction
+from django.db import IntegrityError, transaction
 from django.db.models import Count, DecimalField, F, RestrictedError, Sum, Value
 from django.db.models.functions import Coalesce
 from django.forms.models import model_to_dict
@@ -84,6 +84,24 @@ class CuentaViewSet(DelHogarViewSet):
             .annotate(saldo=Coalesce(Sum("movimientos__importe"), Value(0), output_field=DecimalField()))
             .order_by("nombre")
         )
+
+    # validate_nombre mira antes de guardar, pero dos peticiones con el mismo nombre a la vez pasan las dos esa
+    # comprobación, y la segunda choca con la UniqueConstraint: el mismo error de campo, no un 500. En un savepoint,
+    # para que la transacción de la petición siga viva. El nombre de la constraint, de psycopg (diag), no del mensaje
+    def _guardar(self, serializer, **extra):
+        try:
+            with transaction.atomic():
+                serializer.save(**extra)
+        except IntegrityError as e:
+            if getattr(getattr(e.__cause__, "diag", None), "constraint_name", None) == "cuenta_nombre_unico_por_hogar":
+                raise serializers.ValidationError({"nombre": ["Ya hay una cuenta con ese nombre."]}) from e
+            raise
+
+    def perform_create(self, serializer):
+        self._guardar(serializer, hogar=self.hogar)
+
+    def perform_update(self, serializer):
+        self._guardar(serializer)
 
     def perform_destroy(self, instance):
         try:
