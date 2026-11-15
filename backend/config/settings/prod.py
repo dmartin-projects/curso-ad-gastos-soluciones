@@ -37,7 +37,7 @@ if POOL := env.int("DB_POOL_MAX", default=0):
         "pool": {"min_size": 1, "max_size": POOL, "timeout": 10},  # si se agota, espera hasta 10 s
     }
 
-# ── Archivos: S3 compatible (Cloudflare R2 u Oracle Object Storage, módulo 68) con URLs firmadas ──
+# ── Archivos: S3 (módulo 68) con URLs firmadas ──
 STORAGES = {
     "default": {
         "BACKEND": "storages.backends.s3.S3Storage",

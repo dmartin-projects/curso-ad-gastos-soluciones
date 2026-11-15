@@ -37,11 +37,17 @@ Las migraciones **no** se deshacen: el código anterior debe tolerar el esquema 
 
 ## Restaurar una copia de la base de datos
 
-Las copias se hacen a las 03:15 (`crontab -l`) en `r2:gastos-backups/postgres/` (30 días).
+Las copias se hacen a las 03:15 (`crontab -l`) en `s3://gastos-copias-ID_DE_CUENTA/postgres/` (S3 borra las de más
+de 30 días). El rol de la EC2 puede escribirlas pero **no leerlas** (si alguien entra en la máquina, no puede borrar el
+historial): se descargan con una URL firmada que se pide desde tu ordenador, con tu usuario.
 
 ```bash
-rclone ls r2:gastos-backups/postgres/ | sort -k2 | tail -5
-rclone copy r2:gastos-backups/postgres/gastos-2026-10-18-0315.dump /tmp/
+# En TU ordenador: las últimas copias, y una URL firmada para la elegida (caduca en 10 minutos)
+aws s3 ls s3://gastos-copias-ID_DE_CUENTA/postgres/ | sort | tail -5
+aws s3 presign s3://gastos-copias-ID_DE_CUENTA/postgres/gastos-2026-10-18-0315.dump --expires-in 600
+
+# En el servidor
+curl -fsS -o /tmp/gastos-2026-10-18-0315.dump 'URL_FIRMADA'
 dc stop web worker worker-ocr beat tasks-worker           # que nadie escriba mientras tanto
 dc exec -T db pg_restore -U "$POSTGRES_USER" -d "$POSTGRES_DB" --clean --if-exists --no-owner \
   < /tmp/gastos-2026-10-18-0315.dump
