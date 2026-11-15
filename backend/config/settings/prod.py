@@ -43,10 +43,13 @@ STORAGES = {
         "BACKEND": "storages.backends.s3.S3Storage",
         "OPTIONS": {
             "bucket_name": env("S3_BUCKET"),
-            "endpoint_url": env("S3_ENDPOINT_URL"),
-            "access_key": env("S3_ACCESS_KEY"),
-            "secret_key": env("S3_SECRET_KEY"),
-            "region_name": env("S3_REGION", default="auto"),  # R2 usa "auto"
+            # En AWS (módulo 68), sin claves ni endpoint: boto3 usa el rol de la EC2 (credenciales temporales que
+            # rota AWS; nada que filtrar). Las claves y el endpoint, solo para un S3 compatible de fuera (R2, MinIO).
+            # Vacías = None: boto3 tomaría "" por una clave.
+            "endpoint_url": env("S3_ENDPOINT_URL", default="") or None,
+            "access_key": env("S3_ACCESS_KEY", default="") or None,
+            "secret_key": env("S3_SECRET_KEY", default="") or None,
+            "region_name": env("S3_REGION", default="eu-west-1"),  # R2 usa "auto"
             "signature_version": "s3v4",  # sin esto, en AWS las URLs firmadas salen con la firma v2 (obsoleta)
             "default_acl": None,
             "querystring_auth": True,  # los tickets y los extractos son privados
