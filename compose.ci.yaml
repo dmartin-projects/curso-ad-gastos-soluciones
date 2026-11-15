@@ -3,7 +3,7 @@
 # Añade dobles de los servicios externos; todo lo demás (imágenes, Caddy, RabbitMQ, ajustes) es el de producción.
 services:
   s3:
-    image: rustfs/rustfs:1.0.0 # un S3 de verdad (el de desarrollo) en lugar de R2
+    image: rustfs/rustfs:1.0.0 # un S3 de verdad (el de desarrollo) en lugar del de AWS
     environment:
       RUSTFS_ACCESS_KEY: ${S3_ACCESS_KEY}
       RUSTFS_SECRET_KEY: ${S3_SECRET_KEY}
