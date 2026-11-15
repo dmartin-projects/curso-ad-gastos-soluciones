@@ -119,6 +119,9 @@ class IdsSerializer(serializers.Serializer):
 class AuditoriaSerializer(serializers.ModelSerializer):
     usuario = serializers.EmailField(source="usuario.email", read_only=True, default=None, allow_null=True)
     modelo = serializers.SerializerMethodField()
+    # Un JSONField sale en OpenAPI sin tipo (unknown en TypeScript); siempre es un objeto
+    # {campo: [antes, después]} o {motivo, jti}, y así lo dice el esquema
+    cambios = serializers.DictField(read_only=True)
 
     class Meta:
         model = RegistroAuditoria

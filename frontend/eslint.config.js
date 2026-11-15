@@ -92,7 +92,10 @@ module.exports = defineConfig([
   {
     files: ['**/*.html'],
     extends: [angular.configs.templateRecommended, angular.configs.templateAccessibility],
-    rules: {},
+    rules: {
+      // $any() apaga la comprobación de tipos: se lee el elemento con una template reference variable
+      '@angular-eslint/template/no-any': 'error',
+    },
   },
   // ── Fronteras entre features, core y shared ──
   {

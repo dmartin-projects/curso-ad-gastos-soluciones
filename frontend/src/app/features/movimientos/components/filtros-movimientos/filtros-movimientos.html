@@ -2,13 +2,14 @@
   <mat-form-field class="grow basis-64" subscriptSizing="dynamic">
     <mat-icon matPrefix>search</mat-icon>
     <input
+      #campoBusqueda
       #busquedaInput
       matInput
       type="search"
       placeholder="Buscar concepto o comercio"
       aria-label="Buscar"
       [value]="valor().q ?? ''"
-      (input)="busqueda.next($any($event.target).value)"
+      (input)="busqueda.next(campoBusqueda.value)"
     />
   </mat-form-field>
   <mat-form-field class="w-44" subscriptSizing="dynamic">
@@ -26,19 +27,21 @@
   <mat-form-field class="w-40" subscriptSizing="dynamic">
     <mat-label>Desde</mat-label>
     <input
+      #campoDesde
       matInput
       type="date"
       [value]="valor().desde ?? ''"
-      (change)="cambiar({ desde: $any($event.target).value || undefined })"
+      (change)="cambiar({ desde: campoDesde.value || undefined })"
     />
   </mat-form-field>
   <mat-form-field class="w-40" subscriptSizing="dynamic">
     <mat-label>Hasta</mat-label>
     <input
+      #campoHasta
       matInput
       type="date"
       [value]="valor().hasta ?? ''"
-      (change)="cambiar({ hasta: $any($event.target).value || undefined })"
+      (change)="cambiar({ hasta: campoHasta.value || undefined })"
     />
   </mat-form-field>
   <mat-button-toggle-group

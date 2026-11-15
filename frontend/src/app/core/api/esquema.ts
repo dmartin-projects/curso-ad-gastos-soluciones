@@ -1390,7 +1390,9 @@ export interface components {
             readonly modelo: string;
             readonly object_id: string;
             readonly representacion: string;
-            readonly cambios: unknown;
+            readonly cambios: {
+                [key: string]: unknown;
+            };
         };
         /**
          * @description * `crear` - Crear

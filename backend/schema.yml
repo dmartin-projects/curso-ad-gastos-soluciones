@@ -3731,6 +3731,8 @@ components:
           type: string
           readOnly: true
         cambios:
+          type: object
+          additionalProperties: {}
           readOnly: true
       required:
       - accion

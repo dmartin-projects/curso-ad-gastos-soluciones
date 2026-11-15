@@ -22,10 +22,11 @@
   @if (sinCategoria.data()?.results?.length) {
     <div class="my-2 flex flex-wrap items-center gap-2">
       <select
+        #selectorDestino
         class="rounded border px-2 py-1"
         aria-label="Categoría destino"
         [value]="destino() ?? ''"
-        (change)="destino.set(+$any($event.target).value || null)"
+        (change)="destino.set(+selectorDestino.value || null)"
       >
         <option value="">Elige categoría…</option>
         @for (c of h.categorias; track c.id) {
