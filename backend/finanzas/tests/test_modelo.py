@@ -74,8 +74,10 @@ def test_busqueda_trigram_de_comercios():
     hogar = HogarFactory()
     for n in ["Mercadona", "Carrefour Express", "Mercado de San Miguel"]:
         Comercio.objects.create(hogar=hogar, nombre=n)
+    leido = normalizar("MERCADONNA SA 0042 MADRID")  # un error de OCR y la ciudad: "mercadonna madrid"
+    assert not Comercio.objects.filter(nombre_normalizado=leido).exists()  # normalizar no basta
     mejor = (
-        Comercio.objects.annotate(sim=TrigramSimilarity("nombre_normalizado", normalizar("MERCADONA SA 0042")))
+        Comercio.objects.annotate(sim=TrigramSimilarity("nombre_normalizado", leido))
         .filter(sim__gt=0.3)
         .order_by("-sim")
         .first()
