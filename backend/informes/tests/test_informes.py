@@ -159,7 +159,7 @@ def test_cada_zona_a_sus_7_del_dia_1(time_machine, ahora_utc, esperados):
 
 
 def test_las_tareas_programadas_existen():
-    """Un error tipográfico en CELERY_BEAT_SCHEDULE solo se notaría el día 1 a las 7:00…"""
+    """Un error tipográfico en CELERY_BEAT_SCHEDULE solo se notaría cuando le tocara ejecutarse…"""
     app.loader.import_default_modules()  # autodiscover_tasks es perezoso: importa los tasks.py como el worker
     for entrada in settings.CELERY_BEAT_SCHEDULE.values():
         assert entrada["task"] in app.tasks
