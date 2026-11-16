@@ -244,7 +244,7 @@ class MovimientoViewSet(DelHogarViewSet):
         instance.delete()
 
     def _comercio(self, serializer):
-        """Reconoce el comercio por similitud del concepto (índice trigram, módulos 72 y 74)."""
+        """Reconoce el comercio por similitud del concepto (índice trigram, módulo 72)."""
         return reconocer_comercio(self.hogar, serializer.validated_data.get("concepto", ""))
 
     @extend_schema(
