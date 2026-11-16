@@ -92,6 +92,6 @@ def calentar(hogar_id: int) -> None:
 @receiver([post_save, post_delete], sender=Comercio, dispatch_uid="finanzas_comercio_cambiado")
 def al_cambiar_categoria(sender, instance, **kwargs):
     # nombre, color o jerarquía cambian el dashboard aunque no cambie ningún movimiento; y el nombre de un comercio
-    # (top_comercios), cuando se corrige en el admin
+    # (top_comercios), cuando soporte lo corrige en el backoffice (módulo 79)
     hogar_id = instance.hogar_id
     transaction.on_commit(lambda: (dashboard.invalidar(hogar_id), calentar(hogar_id)))

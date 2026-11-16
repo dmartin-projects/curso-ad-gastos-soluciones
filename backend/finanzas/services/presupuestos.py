@@ -24,7 +24,7 @@ def comprobar_presupuestos(hogar_id: int, meses) -> list[Presupuesto]:
         superado = abs(p.gastado) >= p.importe
         casi = abs(p.gastado) >= p.importe * UMBRAL_AVISO
         # Cada UPDATE con su aviso, en la misma transacción (la Notificacion es una fila): si el receiver falla, la
-        # marca se deshace y el reintento de la tarea avisa. Sin ella, la alerta quedaba "enviada" sin haberse enviado
+        # marca se deshace y el reintento de la tarea avisa. Sin ella, la alerta quedaría "enviada" sin haberse enviado
         with transaction.atomic():
             if _cambiar(p, "alerta_enviada", superado) and superado:
                 superados.append(p)
