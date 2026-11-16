@@ -270,8 +270,8 @@ def rescatar_atascados(*, minutos: int = 60, horas_maximo: int = 6) -> int:
     """Las importaciones en pendiente, analizando o importando sin nadie que las procese.
 
     Tres caminos llevan ahí: el broker no responde al encolar (subir y confirmar encolan en on_commit); el worker
-    muere analizando (la segunda entrega encontraba "analizando" y no hacía nada: el acks_late quedaba anulado por el
-    propio reclamo), o falla el cierre del chord. Volver a lanzar es seguro: analizar crea las filas en la misma
+    muere analizando (la segunda entrega encuentra "analizando" y no hace nada: el propio reclamo anula el
+    acks_late), o falla el cierre del chord. Volver a lanzar es seguro: analizar crea las filas en la misma
     transacción que cambia el estado (si se quedó en analizando, no hay filas), e importar_lote salta las filas que
     ya tienen movimiento. Pasadas `horas_maximo` desde que se subió, a error: deshacer y repetir."""
     from .tasks import analizar_importacion, lanzar_importacion
