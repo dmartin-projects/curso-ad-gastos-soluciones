@@ -29,8 +29,8 @@ class UsuarioSerializer(serializers.ModelSerializer):
 
 class EnlaceSerializer(serializers.Serializer):
     """El enlace del email (uid y token) y la contraseña nueva. Vacíos valen (el enlace no será válido: 400
-    enlace_no_valido); lo que no sea texto, no: con request.data.get, un número o una lista llegaban tal cual a los
-    servicios y eran un 500."""
+    enlace_no_valido); lo que no sea texto, no: con request.data.get, un número o una lista llegarían tal cual a los
+    servicios y serían un 500."""
 
     uid = serializers.CharField(max_length=64, allow_blank=True, default="")
     token = serializers.CharField(max_length=128, allow_blank=True, default="")

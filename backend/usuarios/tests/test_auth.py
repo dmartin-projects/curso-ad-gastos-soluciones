@@ -306,7 +306,7 @@ def test_recuperar_la_contrasena_cierra_las_sesiones(django_capture_on_commit_ca
     ],
 )
 def test_un_body_con_tipos_que_no_son_texto_es_400_y_no_500(ruta, cuerpo):
-    # Con request.data.get, una lista o un número llegaban a los servicios y reventaban: un 500 en un endpoint público
+    # Con request.data.get, una lista o un número llegarían a los servicios y reventarían: un 500 en un endpoint público
     assert APIClient().post(A + ruta, cuerpo, format="json").status_code == 400
 
 

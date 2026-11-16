@@ -111,7 +111,7 @@ def test_la_regla_del_ultimo_admin_bloquea_las_filas(hogar_con_roles, operacion)
 
 
 def test_num_miembros_cuenta_a_todos(cliente, hogar_con_roles):
-    """Con filter(membresias__usuario=…) antes del Count, solo contaba la membresía de quien pregunta."""
+    """Con filter(membresias__usuario=…) antes del Count, solo contaría la membresía de quien pregunta."""
     hogar, roles = hogar_con_roles  # admin, miembro y lector
     for rol in ("admin", "lector"):
         (mio,) = cliente(roles[rol]).get(URL).json()["results"]

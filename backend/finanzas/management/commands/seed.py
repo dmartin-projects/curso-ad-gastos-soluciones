@@ -62,7 +62,7 @@ class Command(BaseCommand):
                 )
             )
         for mes in range(18):  # nóminas
-            # restando meses de verdad: con "30 días por mes", desde el 1 de marzo salían enero y dos diciembres
+            # restando meses de verdad: con "30 días por mes", desde el 1 de marzo saldrían enero y dos diciembres
             anio, indice = divmod(hoy.year * 12 + hoy.month - 1 - mes, 12)
             dia = date(anio, indice + 1, 28)
             if dia > hoy:  # la de este mes, solo si ya ha llegado el 28

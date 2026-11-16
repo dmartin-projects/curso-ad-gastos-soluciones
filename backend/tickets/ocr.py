@@ -14,8 +14,8 @@ MIN_CARACTERES = 40  # por debajo, el OCR no ha leído nada útil
 LADO_MINIMO = 1500  # Tesseract lee mal el texto pequeño: se amplía la imagen
 # Techos de lo que FABRICAMOS nosotros: MAX_IMAGE_PIXELS de Pillow mira el archivo subido, no la imagen ampliada ni
 # la página renderizada. Sin ellos, un PNG de 50 × 50.000 px (unos KB, 2,5 megapíxeles: pasa todos los controles) se
-# ampliaba ×30 hasta 1500 × 1.500.000 px (más de 2 GB en memoria), y un PDF con una página de 5 × 5 metros
-# renderizado a 200 ppp, igual. El worker moría por memoria y, con reject_on_worker_lost, el mensaje volvía a la cola
+# ampliaría ×30 hasta 1500 × 1.500.000 px (más de 2 GB en memoria), y un PDF con una página de 5 × 5 metros
+# renderizado a 200 ppp, igual. El worker moriría por memoria y, con reject_on_worker_lost, el mensaje volvería a la cola
 FACTOR_MAXIMO = 4
 MAX_PIXELES = 40_000_000  # 40 megapíxeles en escala de grises: 40 MB, de sobra para un ticket a 300 ppp
 MAX_LADO_PDF = 6000  # px de la página renderizada (un A4 a 200 ppp son 1654 × 2339)
