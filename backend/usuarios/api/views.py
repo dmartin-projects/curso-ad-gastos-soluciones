@@ -48,7 +48,7 @@ class Registro(generics.GenericAPIView):
         return Response({"detail": "Revisa tu email: te hemos enviado un enlace para continuar."}, status=202)
 
 
-class CompletarRegistro(VistaPublicaAuth):  # base de la sección 4
+class CompletarRegistro(VistaPublicaAuth):  # base del módulo 35, §4
     throttle_scope = "enlace"  # también las puertas públicas tienen límite
 
     def post(self, request, **kwargs):
@@ -102,7 +102,7 @@ class CambiarPassword(generics.GenericAPIView):
         return response
 
 
-class SolicitarRecuperacion(VistaPublicaAuth):  # base de la sección 4
+class SolicitarRecuperacion(VistaPublicaAuth):  # base del módulo 35, §4
     throttle_scope = "recuperar"
 
     def post(self, request, **kwargs):
@@ -111,7 +111,7 @@ class SolicitarRecuperacion(VistaPublicaAuth):  # base de la sección 4
         return Response({"detail": "Si el email existe, te hemos enviado un enlace."})
 
 
-class ConfirmarRecuperacion(VistaPublicaAuth):  # base de la sección 4
+class ConfirmarRecuperacion(VistaPublicaAuth):  # base del módulo 35, §4
     throttle_scope = "enlace"  # también las puertas públicas tienen límite
 
     def post(self, request, **kwargs):
