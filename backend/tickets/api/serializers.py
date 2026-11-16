@@ -1,4 +1,5 @@
 from decimal import Decimal
+from zoneinfo import ZoneInfo
 
 from django.conf import settings
 from django.utils import timezone
@@ -101,7 +102,8 @@ class ConfirmarTicketSerializer(DelHogarMixin, serializers.Serializer):
     categoria = serializers.PrimaryKeyRelatedField(queryset=Categoria.objects.none(), allow_null=True, required=False)
 
     def validate_fecha(self, valor):
-        if valor > timezone.localdate():
+        hogar = self.context.get("hogar")  # "hoy" es el del hogar, como en MovimientoSerializer (módulo 73)
+        if valor > timezone.localdate(timezone=ZoneInfo(hogar.zona_horaria) if hogar else None):
             raise serializers.ValidationError("La fecha no puede ser futura.")
         return valor
 

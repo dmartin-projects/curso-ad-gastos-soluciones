@@ -8,6 +8,7 @@ pendiente ──▶ procesando ──▶ procesado
 
 from datetime import timedelta
 from decimal import Decimal
+from zoneinfo import ZoneInfo
 
 from django.conf import settings
 from django.core.files.base import ContentFile
@@ -117,9 +118,9 @@ def procesar(ticket: Ticket) -> Ticket:
     return aplicar(ticket.pk, datos)
 
 
-def motivos_de_revision(datos: dict) -> list[str]:
+def motivos_de_revision(datos: dict, hogar) -> list[str]:
     motivos = []
-    hoy = timezone.localdate()
+    hoy = timezone.localdate(timezone=ZoneInfo(hogar.zona_horaria))  # el "hoy" del hogar, no el del servidor
     if datos["confianza"] < settings.TICKETS_UMBRAL_CONFIANZA:
         motivos.append(f"La IA no está segura ({datos['confianza']:.2f}).")
     if datos["total"] is None:
@@ -156,13 +157,13 @@ def aplicar(ticket_id: int, datos: dict) -> Ticket:
         for i, linea in enumerate(datos["lineas"], start=1)
     )
     comercio = reconocer_o_crear_comercio(ticket.hogar, datos["comercio"], datos.get("nif", ""))
-    motivos = motivos_de_revision(datos)
+    motivos = motivos_de_revision(datos, ticket.hogar)
 
     if datos["total"] is not None:  # sin total no se puede crear el gasto: el usuario lo completará
         ticket.movimiento = Movimiento.objects.create(
             hogar=ticket.hogar,
             cuenta=ticket.cuenta,
-            fecha=datos["fecha"] or timezone.localdate(),
+            fecha=datos["fecha"] or timezone.localdate(timezone=ZoneInfo(ticket.hogar.zona_horaria)),
             importe=-datos["total"],
             concepto=(comercio.nombre if comercio else datos["comercio"]) or "Ticket",
             comercio=comercio,

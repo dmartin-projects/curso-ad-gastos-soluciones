@@ -304,3 +304,29 @@ def test_listar_filtrar_ver_archivo_y_borrar(escenario, subir, cliente, respx_mo
         assert cliente(roles["miembro"]).delete(url(hogar, f"{ticket_id}/")).status_code == 204
     assert not default_storage.exists(nombre)
     assert Movimiento.objects.count() == 1  # el gasto se conserva
+
+
+@pytest.mark.parametrize(("zona", "plausible"), [("Pacific/Auckland", True), ("Europe/Madrid", False)])
+def test_hoy_es_el_del_hogar(time_machine, zona, plausible):
+    """El 1 de noviembre a las 12:00 UTC, en Auckland ya es día 2; en Madrid, aún día 1. Un ticket del día 2 es de
+    hoy para un hogar de Auckland y del futuro para uno de Madrid: lo deciden la revisión y la confirmación."""
+    from datetime import date
+
+    from conftest import HogarFactory
+    from tickets.api.serializers import ConfirmarTicketSerializer
+    from tickets.services import motivos_de_revision
+
+    time_machine.move_to("2026-11-01 12:00:00+00:00", tick=False)
+    hogar = HogarFactory(zona_horaria=zona)
+    datos = {
+        "confianza": 0.99,
+        "total": Decimal("10"),
+        "fecha": date(2026, 11, 2),
+        "comercio": "Mercadona",
+        "lineas": [],
+    }
+    assert ("La fecha no es plausible." not in motivos_de_revision(datos, hogar)) is plausible
+    confirmar = ConfirmarTicketSerializer(
+        data={"fecha": "2026-11-02", "total": "10", "concepto": "Mercadona"}, context={"hogar": hogar}
+    )
+    assert confirmar.is_valid() is plausible
