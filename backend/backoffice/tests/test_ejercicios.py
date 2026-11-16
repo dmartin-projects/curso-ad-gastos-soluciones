@@ -105,7 +105,7 @@ def test_fusionar_es_todo_o_nada(cliente, duplicados):
 
 
 def test_no_se_fusionan_comercios_de_hogares_distintos(cliente, duplicados):
-    """Cada hogar tiene sus comercios (módulo 70): el Mercadona de otro hogar no es un duplicado del nuestro."""
+    """Cada hogar tiene sus comercios (módulo 72, §9): el Mercadona de otro hogar no es un duplicado del nuestro."""
     _, bueno, _ = duplicados
     suyo = Comercio.objects.create(hogar=HogarFactory(), nombre="Mercadona")
     r = personal(cliente, "Soporte").post(URL + "comercios/fusionar/", {"origen": [suyo.pk], "destino": bueno.pk})

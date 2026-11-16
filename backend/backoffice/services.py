@@ -20,7 +20,7 @@ def fusionar_comercios(origen: list[int], destino: int, usuario) -> dict:
     comercios = {c.pk: c for c in Comercio.objects.select_for_update().filter(pk__in=ids).order_by("pk")}
     if faltan := set(ids) - comercios.keys():
         raise ValidationError({"origen": [f"No existen: {sorted(faltan)}"]})
-    if len({c.hogar_id for c in comercios.values()}) > 1:  # cada hogar tiene los suyos (módulo 70): no se mezclan
+    if len({c.hogar_id for c in comercios.values()}) > 1:  # cada hogar tiene los suyos (módulo 72, §9): no se mezclan
         raise ValidationError({"origen": ["Solo se fusionan comercios del mismo hogar."]})
     final, duplicados = comercios[destino], [comercios[i] for i in sorted(set(origen))]
 
