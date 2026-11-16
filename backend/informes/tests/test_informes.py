@@ -244,3 +244,25 @@ def test_api_enviar_solo_admin_y_con_limite(hogar_con_datos, cliente, monkeypatc
     )
     codigos = [cliente(roles["miembro"]).post(base, {"mes": "2026-10"}).status_code for _ in range(3)]
     assert codigos == [202, 202, 429] and len(encolados) == 3
+
+
+def test_el_html_lleva_el_idioma_de_quien_lo_lee(hogar_con_datos, django_capture_on_commit_callbacks):
+    """LANGUAGE_CODE no está en el contexto de un template (no hay context processor de i18n): el lang sale de
+    get_current_language, el idioma activo al renderizar."""
+    from django.template.loader import render_to_string
+    from django.utils import translation
+
+    hogar, roles = hogar_con_datos
+    roles["admin"].idioma = "en"
+    roles["admin"].save(update_fields=["idioma"])
+    with django_capture_on_commit_callbacks(execute=True):
+        services.generar(hogar.pk, OCT)
+
+    def html_de(usuario):
+        return next(c.alternatives[0][0] for c in mail.outbox if c.to[0].addr_spec == usuario.email)
+
+    assert '<html lang="en">' in html_de(roles["admin"])
+    assert '<html lang="es">' in html_de(roles["miembro"])
+
+    with translation.override("en"):
+        assert '<html lang="en">' in render_to_string("informes/mensual.html", services.contexto(hogar, OCT))

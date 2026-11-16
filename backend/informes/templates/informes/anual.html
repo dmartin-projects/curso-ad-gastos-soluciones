@@ -1,5 +1,5 @@
-{% load i18n %}<!doctype html>
-<html lang="{{ LANGUAGE_CODE|default:'es' }}">
+{% load i18n %}{% get_current_language as idioma %}<!doctype html>
+<html lang="{{ idioma }}">
 <head>
 <meta charset="utf-8">
 <title>{% translate "Informe anual" %} · {{ hogar.nombre }}</title>
