@@ -154,3 +154,29 @@ def test_el_etag_es_el_de_los_datos_y_cambia_con_el_formato(datos, cliente, monk
     monkeypatch.setattr(dashboard, "FORMATO", dashboard.FORMATO + 1)  # el despliegue que cambia la forma
     r = c.get(url(hogar), {"mes": "2026-10"}, HTTP_IF_NONE_MATCH=etag)
     assert r.status_code == 200 and r.headers["ETag"] != etag
+
+
+def test_queryset_delete_avisa_por_fila_y_update_no_avisa(datos, django_capture_on_commit_callbacks):
+    """Lo que dice el comentario de movimientos_cambiados: delete() de QuerySet emite un post_delete por fila
+    (Django carga las filas para poder avisar); update() de QuerySet no emite nada."""
+    from finanzas.models import Movimiento
+    from finanzas.signals import movimientos_cambiados
+
+    hogar = datos[0]
+    avisos = []
+
+    def apuntar(sender, hogar_id, meses, **kwargs):
+        avisos.append(meses)
+
+    movimientos_cambiados.connect(apuntar, dispatch_uid="test_avisos_en_bloque")
+    try:
+        octubre = Movimiento.objects.filter(cuenta__hogar=hogar, fecha__month=10)
+        with django_capture_on_commit_callbacks(execute=True):
+            octubre.update(revisado=True)
+        assert avisos == []  # update(): ningún post_save, ningún aviso
+        n = octubre.count()
+        with django_capture_on_commit_callbacks(execute=True):
+            octubre.delete()
+        assert len(avisos) == n  # delete(): un post_delete (y un aviso) por cada movimiento
+    finally:
+        movimientos_cambiados.disconnect(dispatch_uid="test_avisos_en_bloque")

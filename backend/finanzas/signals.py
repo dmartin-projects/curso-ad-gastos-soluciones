@@ -9,7 +9,8 @@ from . import dashboard
 from .models import Categoria, Comercio, Movimiento, Presupuesto
 from .services.categorias import crear_categorias_por_defecto
 
-# Cambios en bloque que NO emiten post_save (bulk_create, update, delete de QuerySet).
+# Cambios en bloque: bulk_create y update() de QuerySet no emiten post_save; delete() de QuerySet emite un
+# post_delete por fila. Este aviso es uno por operación.
 # Argumentos: hogar_id, meses (set de date, día 1). Lo escuchan el dashboard (77) y las alertas (76).
 # Se envía con send_robust() y en on_commit: el movimiento ya está guardado, así que un receiver que falla (Redis o
 # RabbitMQ caídos) no puede convertir la respuesta en un 500 (el usuario reintentaría y lo duplicaría) ni dejar sin
