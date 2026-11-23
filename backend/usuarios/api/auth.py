@@ -1,10 +1,10 @@
 # usuarios/api/auth.py
 from urllib.parse import urlparse
 
-from channels.security.websocket import AllowedHostsOriginValidator
 from django.conf import settings
 from django.contrib.auth.signals import user_logged_in
 from django.db import transaction
+from django.http.request import validate_host
 from rest_framework import permissions, status
 from rest_framework.exceptions import AuthenticationFailed
 from rest_framework.response import Response
@@ -52,16 +52,19 @@ class VistaPublicaAuth(APIView):
 
 
 class DesdeLaWeb(permissions.BasePermission):
-    """Refresh y logout: solo desde una página de Gastos (Origin o, si falta, Referer de un host de ALLOWED_HOSTS,
-    la misma lista que el WebSocket en config/asgi.py). SameSite=Strict la frena desde otro *site*, pero otro
-    subdominio del mismo dominio es el mismo *site*: su página podría cerrar la sesión o rotar el refresh. Sin Origin
-    ni Referer, pasa: un navegador manda Origin en todo POST, así que no es una página ajena (es curl, un test…)."""
+    """Refresh y logout: solo desde una página de Gastos (Origin o, si falta, Referer de un host de ALLOWED_HOSTS).
+    SameSite=Strict la frena desde otro *site*, pero otro subdominio del mismo dominio es el mismo *site*: su página
+    podría cerrar la sesión o rotar el refresh. Sin Origin ni Referer, pasa: un navegador manda Origin en todo POST,
+    así que no es una página ajena (es curl, un test…). "null" (un iframe con sandbox) no tiene host: 403."""
 
     message = "Origen no permitido."
 
     def has_permission(self, request, view):
         origen = request.headers.get("Origin") or request.headers.get("Referer")
-        return origen is None or AllowedHostsOriginValidator(None).valid_origin(urlparse(origen))
+        if origen is None:
+            return True
+        host = urlparse(origen).hostname
+        return host is not None and validate_host(host, settings.ALLOWED_HOSTS)
 
 
 class Login(VistaPublicaAuth):
