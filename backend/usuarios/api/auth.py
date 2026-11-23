@@ -52,10 +52,10 @@ class VistaPublicaAuth(APIView):
 
 
 class DesdeLaWeb(permissions.BasePermission):
-    """Refresh y logout: solo desde una página de Gastos (Origin o, si falta, Referer de un host de ALLOWED_HOSTS, la
-    misma lista que el WebSocket en config/asgi.py). SameSite=Strict la frena desde otro *site*, pero otro subdominio del
-    mismo dominio es el mismo *site*: su página podría cerrar la sesión o rotar el refresh. Sin Origin ni Referer, pasa:
-    un navegador manda Origin en todo POST, así que no es una página ajena (es curl, un test o una app)."""
+    """Refresh y logout: solo desde una página de Gastos (Origin o, si falta, Referer de un host de ALLOWED_HOSTS,
+    la misma lista que el WebSocket en config/asgi.py). SameSite=Strict la frena desde otro *site*, pero otro
+    subdominio del mismo dominio es el mismo *site*: su página podría cerrar la sesión o rotar el refresh. Sin Origin
+    ni Referer, pasa: un navegador manda Origin en todo POST, así que no es una página ajena (es curl, un test…)."""
 
     message = "Origen no permitido."
 
