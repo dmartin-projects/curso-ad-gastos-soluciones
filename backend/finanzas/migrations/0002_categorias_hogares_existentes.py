@@ -23,15 +23,18 @@ def crear(apps, schema_editor):
     Hogar = apps.get_model("hogares", "Hogar")
     Categoria = apps.get_model("finanzas", "Categoria")
     for hogar in Hogar.objects.filter(categorias__isnull=True).iterator():
-        for orden, (nombre, color, icono, hijas) in enumerate(CATEGORIAS):
-            padre = Categoria.objects.create(hogar=hogar, nombre=nombre, color=color, icono=icono, orden=orden)
-            Categoria.objects.bulk_create(
-                Categoria(hogar=hogar, padre=padre, nombre=h, color=color, icono=icono, orden=i)
-                for i, h in enumerate(hijas)
-            )
+        # Dos INSERT por hogar, como el service: las raíces (PostgreSQL devuelve sus pk) y todas las hijas
+        raices = Categoria.objects.bulk_create(
+            [Categoria(hogar=hogar, nombre=n, color=c, icono=i, orden=o) for o, (n, c, i, _) in enumerate(CATEGORIAS)]
+            + [
+                Categoria(hogar=hogar, nombre=n, color=c, icono=i, orden=len(CATEGORIAS) + k, es_ingreso=True)
+                for k, (n, c, i) in enumerate(INGRESOS)
+            ]
+        )
         Categoria.objects.bulk_create(
-            Categoria(hogar=hogar, nombre=n, color=c, icono=i, orden=len(CATEGORIAS) + k, es_ingreso=True)
-            for k, (n, c, i) in enumerate(INGRESOS)
+            Categoria(hogar=hogar, padre=padre, nombre=h, color=padre.color, icono=padre.icono, orden=k)
+            for padre, (*_, nombres) in zip(raices[: len(CATEGORIAS)], CATEGORIAS, strict=True)
+            for k, h in enumerate(nombres)
         )
 
 

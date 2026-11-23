@@ -21,6 +21,29 @@ def test_crear_hogar_crea_categorias_por_defecto():
     assert hogar.categorias.filter(es_ingreso=True).count() == 2
 
 
+def test_las_categorias_por_defecto_en_dos_insert():
+    """Módulo 72: los padres y los de ingreso en un INSERT (PostgreSQL devuelve sus pk) y todas las hijas en otro."""
+    from django.db import connection
+    from django.test.utils import CaptureQueriesContext
+
+    from finanzas.services.categorias import CATEGORIAS_POR_DEFECTO, INGRESOS_POR_DEFECTO, crear_categorias_por_defecto
+
+    hogar = HogarFactory()  # sin crear_hogar: sin categorías todavía
+    with CaptureQueriesContext(connection) as consultas:
+        creadas = crear_categorias_por_defecto(hogar)
+    assert [q["sql"].split()[0] for q in consultas if q["sql"].startswith("INSERT")] == ["INSERT", "INSERT"]
+
+    esperadas = sorted(
+        [(None, n, c, i, o, False) for o, (n, c, i, _) in enumerate(CATEGORIAS_POR_DEFECTO)]
+        + [(n, h, c, i, k, False) for n, c, i, hijas in CATEGORIAS_POR_DEFECTO for k, h in enumerate(hijas)]
+        + [(None, n, c, i, len(CATEGORIAS_POR_DEFECTO) + k, True) for k, (n, c, i) in enumerate(INGRESOS_POR_DEFECTO)],
+        key=lambda f: (f[0] or "", f[1]),
+    )
+    filas = hogar.categorias.values_list("padre__nombre", "nombre", "color", "icono", "orden", "es_ingreso")
+    assert sorted(filas, key=lambda f: (f[0] or "", f[1])) == esperadas
+    assert creadas == len(esperadas) == 22
+
+
 @pytest.mark.parametrize(
     "texto, esperado",
     [
