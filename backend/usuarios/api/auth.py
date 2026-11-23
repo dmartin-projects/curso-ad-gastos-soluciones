@@ -1,4 +1,7 @@
 # usuarios/api/auth.py
+from urllib.parse import urlparse
+
+from channels.security.websocket import AllowedHostsOriginValidator
 from django.conf import settings
 from django.contrib.auth.signals import user_logged_in
 from django.db import transaction
@@ -48,6 +51,19 @@ class VistaPublicaAuth(APIView):
         return 'Bearer realm="api"'
 
 
+class DesdeLaWeb(permissions.BasePermission):
+    """Refresh y logout: solo desde una página de Gastos (Origin o, si falta, Referer de un host de ALLOWED_HOSTS, la
+    misma lista que el WebSocket en config/asgi.py). SameSite=Strict la frena desde otro *site*, pero otro subdominio del
+    mismo dominio es el mismo *site*: su página podría cerrar la sesión o rotar el refresh. Sin Origin ni Referer, pasa:
+    un navegador manda Origin en todo POST, así que no es una página ajena (es curl, un test o una app)."""
+
+    message = "Origen no permitido."
+
+    def has_permission(self, request, view):
+        origen = request.headers.get("Origin") or request.headers.get("Referer")
+        return origen is None or AllowedHostsOriginValidator(None).valid_origin(urlparse(origen))
+
+
 class Login(VistaPublicaAuth):
     throttle_scope = "login"  # 5/min (DEFAULT_THROTTLE_RATES)
 
@@ -72,6 +88,7 @@ class Login(VistaPublicaAuth):
 
 class Refresh(VistaPublicaAuth):
     throttle_scope = "refresh"  # también las puertas públicas tienen límite
+    permission_classes = [DesdeLaWeb]
 
     def post(self, request, **kwargs):
         refresh = request.COOKIES.get(settings.JWT_REFRESH_COOKIE["key"])
@@ -92,6 +109,8 @@ class Refresh(VistaPublicaAuth):
 
 
 class Logout(VistaPublicaAuth):
+    permission_classes = [DesdeLaWeb]
+
     def post(self, request, **kwargs):
         cfg = settings.JWT_REFRESH_COOKIE
         if refresh := request.COOKIES.get(cfg["key"]):
