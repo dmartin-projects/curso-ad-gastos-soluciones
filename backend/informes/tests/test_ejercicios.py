@@ -148,6 +148,7 @@ def test_api_anual(hogar_con_datos, cliente, django_capture_on_commit_callbacks)
     with django_capture_on_commit_callbacks(execute=True):
         r = c.post(base, {"tipo": "anual", "mes": f"{este_anio - 1}-06"})
     assert r.status_code == 202 and r.data["mes"] == str(este_anio - 1)
+    assert r["Location"] == f"http://testserver{base}{este_anio - 1}/"  # el anual, por su periodo
     listado = c.get(base).data
     assert listado[0]["tipo"] == "anual" and listado[0]["periodo"] == str(este_anio - 1)
     r = c.get(f"{base}{este_anio - 1}/pdf/")

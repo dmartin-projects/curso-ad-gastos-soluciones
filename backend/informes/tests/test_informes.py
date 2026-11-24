@@ -174,6 +174,7 @@ def test_api_generar_listar_y_descargar(hogar_con_datos, cliente, django_capture
     with django_capture_on_commit_callbacks(execute=True):
         r = cliente(roles["miembro"]).post(base, {"mes": "2026-10"})
     assert r.status_code == 202 and r.data == {"mes": "2026-10", "estado": "generando"}
+    assert r["Location"] == f"http://testserver{base}2026-10/" and r["Retry-After"] == "2"  # dónde y cuándo mirar
     assert len(mail.outbox) == 0  # bajo demanda no se envía salvo que se pida
 
     lector = cliente(roles["lector"])

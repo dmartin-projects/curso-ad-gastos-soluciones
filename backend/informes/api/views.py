@@ -60,7 +60,14 @@ class InformeViewSet(DelHogarViewSet):
         mes, tipo = entrada.validated_data["mes"], entrada.validated_data["tipo"]
         generar_informe.delay(self.hogar.pk, mes.isoformat(), request.user.pk, entrada.validated_data["enviar"], tipo)
         periodo = f"{mes:%Y}" if tipo == InformeMensual.Tipo.ANUAL else f"{mes:%Y-%m}"
-        return Response({"mes": periodo, "estado": "generando"}, status=status.HTTP_202_ACCEPTED)
+        # 202: aceptado, aún sin hacer. Location dice dónde estará el informe y Retry-After cuándo mirar (el PDF tarda
+        # 1-2 s en el worker). Angular no mira: le avisa la notificación (módulo 76)
+        ubicacion = self.reverse_action("detail", kwargs={"hogar_pk": self.hogar.pk, "periodo": periodo})
+        return Response(
+            {"mes": periodo, "estado": "generando"},
+            status=status.HTTP_202_ACCEPTED,
+            headers={"Location": ubicacion, "Retry-After": "2"},
+        )
 
     @extend_schema(responses={(200, "application/pdf"): OpenApiResponse(description="El PDF")})
     @action(detail=True, methods=["get"])
