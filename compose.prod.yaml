@@ -116,7 +116,15 @@ services:
     environment:
       RABBITMQ_DEFAULT_USER: ${RABBITMQ_USER}
       RABBITMQ_DEFAULT_PASS: ${RABBITMQ_PASSWORD}
+      # El nombre del nodo, fijo. RabbitMQ guarda sus datos en /var/lib/rabbitmq/mnesia/<nodo>, y el nodo se llama
+      # por defecto como el hostname del contenedor, que cambia cada vez que Compose lo recrea: con otro nombre, el
+      # broker arrancaría vacío (sin las colas ni los mensajes pendientes) aunque el volumen siga ahí
+      RABBITMQ_NODENAME: rabbit@localhost
     volumes: [rabbitdata:/var/lib/rabbitmq]
+    configs:
+      # Sin plugins. La imagen trae activado rabbitmq_prometheus, que sirve sus métricas en el 15692 sin
+      # autenticación: cualquier contenedor de la red interna leería los nombres de las colas y las conexiones
+      - { source: rabbitmq-plugins, target: /etc/rabbitmq/enabled_plugins }
     healthcheck:
       test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
       interval: 30s
@@ -134,6 +142,10 @@ services:
     volumes: [caddydata:/data, caddyconfig:/config]
     depends_on:
       web: { condition: service_healthy }
+
+configs:
+  rabbitmq-plugins:
+    content: "[]." # la lista de plugins activados de RabbitMQ: vacía
 
 volumes:
   pgdata:
