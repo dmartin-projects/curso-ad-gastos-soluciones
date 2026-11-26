@@ -22,6 +22,11 @@ services:
   rabbitmq:
     image: rabbitmq:4.2-management-alpine
     ports: ["5672:5672", "15672:15672"] # 15672: panel web (guest/guest)
+    environment:
+      # El nombre del nodo, fijo. RabbitMQ guarda sus datos en /var/lib/rabbitmq/mnesia/<nodo>, y el nodo se llama
+      # por defecto como el hostname del contenedor, que cambia cada vez que Compose lo recrea: con otro nombre, el
+      # broker arrancaría vacío (sin las colas ni los mensajes pendientes) aunque Compose le deje el mismo volumen
+      RABBITMQ_NODENAME: rabbit@localhost
 
   s3:
     image: rustfs/rustfs:1.0.0 # S3 local (MinIO ya no publica imágenes: módulo 00)
