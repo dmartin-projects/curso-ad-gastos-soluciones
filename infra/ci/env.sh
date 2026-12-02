@@ -31,7 +31,9 @@ RABBITMQ_PASSWORD=$RABBIT
 CELERY_BROKER_URL=amqp://gastos:$RABBIT@rabbitmq:5672//
 S3_BUCKET=gastos
 S3_ENDPOINT_URL=http://s3:9000
-S3_PUBLIC_ORIGIN=http://s3:9000
+# Los dos esquemas: la página va por https://localhost y Chromium sube a https las imágenes http de una página
+# https (mixed content autoupgrade); con solo http://s3:9000, la CSP bloquea esa petición ya subida
+S3_PUBLIC_ORIGIN="http://s3:9000 https://s3:9000"
 S3_REGION=us-east-1
 S3_ACCESS_KEY=ci-s3
 S3_SECRET_KEY=$(secreto)
