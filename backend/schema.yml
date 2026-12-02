@@ -80,8 +80,6 @@ paths:
         responde 401 (no 403).'
       tags:
       - auth
-      security:
-      - {}
       responses:
         '204':
           description: No response body
@@ -197,8 +195,6 @@ paths:
         responde 401 (no 403).'
       tags:
       - auth
-      security:
-      - {}
       responses:
         '200':
           content:
