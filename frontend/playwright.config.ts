@@ -51,7 +51,7 @@ export default defineConfig({
   webServer: indices.flatMap((i) => [
     {
       // --crear-bd: crea gastos_e2e_i si no existe y migra; después, datos conocidos
-      command: `uv run python manage.py preparar_e2e --crear-bd && uv run python manage.py runserver ${8000 + i} --noreload`,
+      command: `uv run python manage.py preparar_e2e --crear-bd && uv run uvicorn config.asgi:application --port ${8000 + i}`,
       cwd: '../backend',
       env: {
         DJANGO_SETTINGS_MODULE: 'config.settings.e2e',

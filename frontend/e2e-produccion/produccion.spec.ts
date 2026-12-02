@@ -3,7 +3,7 @@ import { expect, test } from '@playwright/test';
 /**
  * Módulo 83, ejercicio 4. Lo que solo se ve con la configuración de producción detrás de Caddy: cada
  * bloque comprueba uno de los fallos de la tabla del §9, que ni los tests unitarios ni los E2E del
- * módulo 82 (ng serve + runserver, sin CSP, channel layer en memoria) podían ver.
+ * módulo 82 (ng serve + uvicorn, sin CSP, channel layer en memoria) podían ver.
  */
 const DEMO = { email: 'demo@example.com', password: 'demo12345-demo' };
 
